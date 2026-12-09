@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Admin | Odonto Master</title>
-    <link rel="icon" type="image/png" href="{{ url_for('favicon') }}">
+    <link rel="icon" type="image/png" href="{{ favicon_url }}">
+    <link rel="apple-touch-icon" href="{{ favicon_url }}">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/admin/admin.css') }}">
 </head>
@@ -22,12 +23,6 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                 </svg>
                 <span>Dashboard</span>
-            </a>
-            <a href="#users" class="nav-item" id="navUsers">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
-                <span>Usuários</span>
             </a>
         </nav>
         
@@ -121,11 +116,30 @@
             <div class="table-header">
                 <h2>Gerenciar Embaixadores</h2>
                 <div class="header-buttons">
+                    <button type="button" class="filter-btn" id="filterToggleBtn" aria-haspopup="dialog" aria-controls="filterModal" title="Ordenar e filtrar">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                        </svg>
+                        Filtrar
+                    </button>
                     <button class="add-btn" id="addUserBtn">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                         </svg>
                         Novo Embaixador
+                    </button>
+                    <button type="button" class="export-btn export-pdf-btn" id="exportPdfBtn" title="Exportar embaixadores em PDF">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6M9 17h4M14 3v5a1 1 0 001 1h5" />
+                        </svg>
+                        Exportar PDF
+                    </button>
+                    <button type="button" class="export-btn export-csv-btn" id="exportCsvBtn" title="Exportar embaixadores em CSV">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Exportar CSV
                     </button>
                     <button class="refresh-btn" id="refreshBtn">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -179,6 +193,11 @@
                             </td>
                             <td>
                                 <div class="action-buttons">
+                                    <button class="action-btn add-list" onclick="openAddListModal({{ user.id }}, '{{ user.name }}')" title="Cadastrar lista">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                                        </svg>
+                                    </button>
                                     <button class="action-btn edit" onclick="openEditModal({{ user.id }})" title="Editar">
                                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -208,6 +227,72 @@
         </section>
     </main>
 
+    <!-- Filter Modal -->
+    <div class="modal" id="filterModal">
+        <div class="modal-content filter-modal">
+            <div class="modal-header">
+                <h3>Filtrar embaixadores</h3>
+                <button type="button" class="modal-close" onclick="closeFilterModal()">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="filterForm">
+                    <div class="form-group">
+                        <label>Ordenar por</label>
+                        <div class="filter-options-grid" role="radiogroup" aria-label="Ordenar por">
+                            <button type="button" class="filter-option" data-sort="sales_desc">Vendas (maior)</button>
+                            <button type="button" class="filter-option" data-sort="sales_asc">Vendas (menor)</button>
+                            <button type="button" class="filter-option" data-sort="sales_semester_desc">Vendas (último semestre)</button>
+                            <button type="button" class="filter-option" data-sort="name_asc">Nome</button>
+                            <button type="button" class="filter-option" data-sort="recent_desc">Mais recente</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="filter-period-header">
+                            <label>Período de vendas</label>
+                            <button type="button" class="filter-preset-btn" id="filterLastSemesterBtn">Últimos 6 meses</button>
+                        </div>
+                        <div class="filter-date-row">
+                            <div>
+                                <span class="filter-date-label">Data inicial</span>
+                                <div class="input-wrapper">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                    <input type="date" id="filterDateFrom" name="date_from" class="filter-date-input">
+                                </div>
+                            </div>
+                            <div>
+                                <span class="filter-date-label">Data final</span>
+                                <div class="input-wrapper">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                    <input type="date" id="filterDateTo" name="date_to" class="filter-date-input">
+                                </div>
+                            </div>
+                        </div>
+                        <span class="input-hint">Exibe apenas embaixadores com vendas registradas neste intervalo.</span>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" class="btn-secondary" id="filterClearBtn">Limpar filtros</button>
+                        <button type="submit" class="btn-primary" id="filterApplyBtn">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                            </svg>
+                            Aplicar filtro
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- Edit Modal -->
     <div class="modal" id="editModal">
         <div class="modal-content">
@@ -230,6 +315,17 @@
                 
                 <form id="editForm">
                     <input type="hidden" id="editUserId">
+                    
+                    <div class="form-group">
+                        <label for="editCouponInput">Cupom</label>
+                        <div class="input-wrapper">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
+                            </svg>
+                            <input type="text" id="editCouponInput" name="coupon" placeholder="ODONTOEMB123" maxlength="50" required>
+                        </div>
+                        <span class="input-hint">Nome do cupom de desconto (deve ser único)</span>
+                    </div>
                     
                     <div class="form-group">
                         <label for="editSales">Vendas (R$)</label>
@@ -267,6 +363,69 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                             </svg>
                             Salvar Alterações
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add List Modal -->
+    <div class="modal" id="addListModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Cadastrar Lista</h3>
+                <button class="modal-close" onclick="closeAddListModal()">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="addListForm">
+                    <input type="hidden" id="addListUserId">
+                    <div class="user-preview">
+                        <div class="preview-avatar" id="addListAvatar">A</div>
+                        <div class="preview-info">
+                            <span class="preview-name" id="addListUserName">Nome do Usuário</span>
+                            <span class="preview-coupon" id="addListUserCoupon"></span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="addListName">Nome da lista</label>
+                        <div class="input-wrapper">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                            </svg>
+                            <input type="text" id="addListName" name="name" placeholder="Ex: Lista de Implantes" required>
+                        </div>
+                        <span class="input-hint">Nome descritivo da lista vendida</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="addListValue">Valor da lista (R$)</label>
+                        <div class="input-wrapper currency">
+                            <span class="currency-symbol">R$</span>
+                            <input type="text" id="addListValue" name="value" placeholder="0,00" required>
+                        </div>
+                        <span class="input-hint">Valor da venda referente a esta lista</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="addListInvoiceNumber">Número da Nota</label>
+                        <div class="input-wrapper">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <input type="text" id="addListInvoiceNumber" name="invoice_number" placeholder="Ex: NF-12345" maxlength="100">
+                        </div>
+                        <span class="input-hint">Número da nota fiscal (opcional)</span>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn-secondary" onclick="closeAddListModal()">Cancelar</button>
+                        <button type="submit" class="btn-primary">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                            </svg>
+                            Cadastrar Lista
                         </button>
                     </div>
                 </form>
@@ -357,6 +516,53 @@
         </div>
     </div>
 
+    <!-- User History Modal -->
+    <div class="modal" id="historyModal">
+        <div class="modal-content history-modal">
+            <div class="modal-header">
+                <div>
+                    <h3>Histórico do Embaixador</h3>
+                    <p class="history-subtitle">
+                        <span id="historyUserName">Nome do Usuário</span>
+                        <span id="historyUserCpf" class="history-cpf"></span>
+                    </p>
+                </div>
+                <button class="modal-close" onclick="closeHistoryModal()">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p class="history-info">
+                    Clique em um embaixador na tabela para ver o histórico de alterações realizadas pelo administrador.
+                </p>
+                <div class="history-table-container">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Data / Horário</th>
+                                <th>Lista</th>
+                                <th>Nº Nota</th>
+                                <th>Vendas (R$ acrescido)</th>
+                                <th>Listas acrescidas</th>
+                                <th>Meta (R$ acrescido)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                            <tr>
+                                <td colspan="6" class="history-empty">Nenhuma alteração registrada ainda.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeHistoryModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast -->
     <div class="toast" id="toast">
         <div class="toast-icon">
@@ -370,6 +576,15 @@
         <span class="toast-message"></span>
     </div>
 
+    <script>
+        window.__ADMIN_USERS_INITIAL__ = [
+            {% for u in users %}
+            {"id":{{ u.id }},"name":{{ u.name|tojson }},"cpf":{{ u.cpf|tojson }},"coupon":{{ u.coupon|tojson }},"total_sales":{{ u.total_sales|default(0) }},"total_lists":{{ u.total_lists|default(0) }},"goal":{{ u.goal|default(50000) }},"sales_last_semester":{{ u.sales_last_semester|default(0) }}}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <script src="{{ url_for('static', filename='JS/admin/admin.js') }}"></script>
 </body>
 </html>

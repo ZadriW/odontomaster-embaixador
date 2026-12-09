@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login | Odonto Master</title>
-    <link rel="icon" type="image/png" href="{{ url_for('favicon') }}">
+    <link rel="icon" type="image/png" href="{{ favicon_url }}">
+    <link rel="apple-touch-icon" href="{{ favicon_url }}">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/admin/admin.css') }}">
 </head>
@@ -35,7 +36,7 @@
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                         </svg>
-                        <input type="text" id="username" name="username" placeholder="admin" required>
+                        <input type="text" id="username" name="username" placeholder="administrador" required>
                     </div>
                 </div>
 
@@ -76,7 +77,7 @@
 
         <!-- Footer -->
         <div class="login-footer">
-            <p>© 2026 <a href="#">Odonto Master</a>. Painel Administrativo.</p>
+            <p>© 2026 <a href="odontomaster.com.br">Odonto Master</a>. Painel Administrativo.</p>
         </div>
     </div>
 

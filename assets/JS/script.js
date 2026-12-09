@@ -41,6 +41,61 @@ function initializeData() {
     updateProgressStats();
     
     updateMilestones();
+    
+    // Iniciar atualização dinâmica do cupom
+    startCouponUpdate();
+}
+
+// Atualizar cupom dinamicamente do servidor
+async function updateCoupon() {
+    try {
+        const response = await fetch('/api/user/coupon', {
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        if (!response.ok) {
+            // Se não autenticado ou erro, não fazer nada
+            return;
+        }
+        
+        const data = await response.json();
+        const couponElement = document.getElementById('couponCode');
+        
+        if (couponElement && data.coupon && data.coupon !== couponElement.textContent) {
+            // Cupom foi alterado, atualizar dinamicamente
+            couponElement.textContent = data.coupon;
+            // Atualizar também o userData para manter consistência
+            if (userData) {
+                userData.coupon = data.coupon;
+            }
+            console.log('✅ Cupom atualizado:', data.coupon);
+        }
+    } catch (error) {
+        // Silenciosamente ignorar erros (não autenticado, offline, etc)
+        console.debug('Não foi possível atualizar o cupom:', error);
+    }
+}
+
+// Iniciar atualização periódica do cupom
+function startCouponUpdate() {
+    // Atualizar imediatamente
+    updateCoupon();
+    
+    // Atualizar a cada 30 segundos
+    setInterval(updateCoupon, 30000);
+    
+    // Atualizar quando a página ganha foco (quando o usuário volta para a aba)
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden) {
+            updateCoupon();
+        }
+    });
+    
+    // Atualizar quando a janela ganha foco
+    window.addEventListener('focus', updateCoupon);
 }
 
 // Formatar moeda
@@ -436,4 +491,5 @@ const observer = new IntersectionObserver((entries) => {
 }, { threshold: 0.5 });
 
 observer.observe(document.querySelector('.progress-section'));
+
 

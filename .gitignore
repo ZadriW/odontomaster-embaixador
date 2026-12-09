@@ -5,9 +5,9 @@ __pycache__/
 *.so
 .Python
 venv/
-env/
 ENV/
-virtualenv/
+env/
+.venv/
 
 # Flask
 instance/
@@ -19,17 +19,14 @@ database/
 *.sqlite
 *.sqlite3
 
-# Logs
-logs/
-*.log
-
-# Backups
+# Backups locais
 backups/
 
-# Arquivos de ambiente e segurança
+# Variaveis de ambiente e chaves secretas
 .env
+.env.local
+.env.*.local
 .secret_key
-*.key
 
 # IDE
 .vscode/
@@ -38,12 +35,23 @@ backups/
 *.swo
 *~
 
-# Sistema Operacional
+# OS
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Arquivos temporários
+# Logs
+*.log
+logs/
+
+# Arquivos temporarios
 *.tmp
-*.bak
-*.cache
+*.temp
+
+# Distribuicao
+dist/
+build/
+*.egg-info/
+
+# Arquivos de sessao Flask
+flask_session/
