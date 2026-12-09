@@ -1,0 +1,18 @@
+{% extends 'app_base.html' %}
+{% from 'campanha_cartao.html' import campanha_cartao %}
+{% block titulo %}Campanhas{% endblock %}
+{% block topo_classe %}topo--curto{% endblock %}
+
+{% block conteudo %}
+<h1 class="titulo-pagina">Campanhas</h1>
+<ul class="lista-campanhas">
+    {% for c in campanhas %}
+    <li>
+        <a href="{{ url_for('campanha', campanha_id=c.id) }}" class="cartao campanha campanha--link">
+            {{ campanha_cartao(c) }}
+            <img src="{{ url_for('static', filename='img/seta-direita.svg') }}" alt="" class="campanha-seta" width="15" height="26">
+        </a>
+    </li>
+    {% endfor %}
+</ul>
+{% endblock %}

@@ -1,0 +1,63 @@
+/* Tokens do Embaixa Master: única fonte de cores, raios, sombras e tipografia.
+   Nenhum outro CSS escreve cor direto; todos usam var(--…).
+   Valores de marca vêm do Figma da repaginada (frames de 1080px; aqui em px de tela = Figma ÷ 3). */
+:root {
+    /* Marca */
+    --azul: #002AFF;            /* ação primária, cabeçalho, destaques */
+    --azul-logo: #2548FF;       /* "embaixa" no logo */
+    --azul-escuro: #001999;     /* fim do degradê dos nomes do ranking */
+    --azul-200: #C3CDFF;        /* botão inativo do menu inferior */
+    --lilas: #F2F3FF;           /* fundo das telas */
+    --marinho: #00051F;         /* contorno do logo; base do admin */
+    --marinho-900: #00020F;
+    --marinho-800: #0D1640;     /* superfícies do admin */
+    --amarelo: #FEE838;         /* estrela do logo; destaque do admin */
+    --branco: #FFFFFF;
+    --preto: #000000;
+
+    /* Neutros */
+    --tinta: #2A2A2A;           /* texto principal */
+    --cinza: #656565;           /* texto secundário (4.9:1 sobre --cartao) */
+    --cinza-claro: #D9D9D9;     /* trilho da barra de meta */
+    --cartao: #EAEAF2;          /* rgba(217,217,217,.34) do Figma, já composto sobre --lilas */
+    --admin-texto-2: #8C95C0;   /* texto secundário sobre o marinho (6.9:1) */
+
+    /* Semânticas */
+    --sucesso: #10B981;
+    --sucesso-escuro: #059669;
+    --sucesso-claro: #34D399;
+    --erro: #EF4444;
+    --erro-escuro: #DC2626;
+
+    /* Degradês do Figma */
+    --degrade-nome: linear-gradient(173.33deg, var(--azul) 44.64%, var(--azul-escuro) 96.19%);
+    --degrade-tarefa: linear-gradient(90deg,
+        rgba(230, 134, 37, 0.34) 4.33%, rgba(207, 58, 133, 0.34) 20.92%,
+        rgba(209, 58, 132, 0.34) 66.76%, rgba(125, 63, 182, 0.34) 100%);
+
+    /* Sombras */
+    --sombra-cartao: inset 1px 1.5px 5px rgba(0, 5, 31, 0.05), inset -1px -1.5px 5px rgba(255, 255, 255, 0.45);
+    --sombra-flutuante: 0 8px 24px rgba(0, 5, 31, 0.16);
+
+    /* Raios */
+    --raio-cartao: 24.33px;     /* 73 no Figma */
+    --raio-topo: 44.33px;       /* 133 no Figma */
+    --raio-pilula: 999px;
+
+    /* Tipografia: Poppins, como no Figma. Piso: 14px; espaçamento entre letras ≥ -2%. */
+    --fonte: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --tracking: -0.02em;
+    --fs-rotulo: 0.875rem;      /* 14px: rótulos, etiquetas, texto secundário */
+    --fs-corpo: 1rem;           /* 16px: texto corrido */
+    --fs-destaque: 1.05rem;     /* 16.8px: cupom, títulos de seção, botões largos */
+    --fs-botao: 1.174rem;       /* 18.8px: botões da tela de acesso, nomes do ranking */
+    --fs-cartao: 1.333rem;      /* 21.3px: título da campanha */
+    --fs-moeda: 1.729rem;       /* 27.7px: "R$" */
+    --fs-titulo: 2.122rem;      /* 34px: "EmbaixaMaster está de volta!" */
+    --fs-titulo-lg: 2.268rem;   /* 36.3px: "Campanhas" */
+    --fs-display: 2.452rem;     /* 39.2px: saudação e valor de vendas */
+
+    /* Layout */
+    --largura-app: 480px;
+    --sidebar-width: 280px;     /* admin */
+}

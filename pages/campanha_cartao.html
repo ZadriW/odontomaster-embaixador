@@ -1,0 +1,21 @@
+{# Conteúdo do cartão de campanha, igual na lista e no detalhe. #}
+{% macro campanha_cartao(c, com_imagem=false) %}
+<span class="campanha-foto">
+    {% if com_imagem %}<img src="{{ url_for('static', filename='img/imagem.png') }}" alt="" width="20" height="20">{% endif %}
+</span>
+<span class="campanha-info">
+    <span class="campanha-titulo">{{ c.titulo }}</span>
+    <span class="campanha-resumo">{{ c.resumo }}</span>
+    <span class="campanha-chips">
+        <span class="chip chip--cheio">
+            <img src="{{ url_for('static', filename='img/presente.svg') }}" alt="" class="chip-presente" width="13" height="12">
+            <span class="sr-only">Prêmio:</span> {{ c.premio }}
+        </span>
+        <span class="chip chip--cheio">
+            <img src="{{ url_for('static', filename='img/pessoa.svg') }}" alt="" class="chip-pessoa" width="11" height="12">
+            {{ c.participantes }}<span class="sr-only"> participantes</span>
+        </span>
+    </span>
+    <span class="chip chip--contorno">Até dia {{ c.prazo }}</span>
+</span>
+{% endmacro %}

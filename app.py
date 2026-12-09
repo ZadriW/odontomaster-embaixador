@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session, send_from_directory
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session, send_from_directory, abort
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
@@ -452,6 +452,42 @@ def api_ranking_top3():
         return jsonify(ranking)
     except Exception as e:
         return jsonify({'success': False, 'message': f'Erro ao buscar ranking: {str(e)}'}), 500
+
+# ==================== TELAS DA REPAGINADA (conteúdo de demonstração) ====================
+
+# shortcut: textos e campanhas fixos de demonstração; trocar por tabelas editáveis no admin
+# quando a Odonto Master definir o recadastro e as campanhas.
+TEXTO_DEMO = ('Texto de demonstração. O conteúdo oficial será enviado pela Odonto Master. '
+              'Aqui entram as regras de participação, os critérios de pontuação, os prazos do semestre, '
+              'como as vendas com o seu cupom são contabilizadas e como os prêmios são entregues '
+              'aos embaixadores que atingirem a meta.')
+CAMPANHAS_DEMO = [
+    {'id': i, 'titulo': 'Campanha daily', 'resumo': 'Grave sua rotina na faculdade', 'premio': 'Kit Clínico',
+     'participantes': 5, 'prazo': '20/10', 'tarefa': '1 Reels em colab', 'descricao': TEXTO_DEMO}
+    for i in (1, 2, 3)
+]
+
+@app.route('/acesso')
+def acesso():
+    return render_template('acesso.html')
+
+@app.route('/recadastro')
+@user_required
+def recadastro():
+    return render_template('recadastro.html', user=get_current_user(), regulamento=TEXTO_DEMO)
+
+@app.route('/campanhas')
+@user_required
+def campanhas():
+    return render_template('campanhas.html', campanhas=CAMPANHAS_DEMO)
+
+@app.route('/campanhas/<int:campanha_id>')
+@user_required
+def campanha(campanha_id):
+    escolhida = next((c for c in CAMPANHAS_DEMO if c['id'] == campanha_id), None)
+    if escolhida is None:
+        abort(404)
+    return render_template('campanha.html', campanha=escolhida)
 
 @app.route('/logout')
 def logout():

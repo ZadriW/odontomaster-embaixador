@@ -1,0 +1,32 @@
+{% extends 'app_base.html' %}
+{% from 'campanha_cartao.html' import campanha_cartao %}
+{% block titulo %}{{ campanha.titulo }}{% endblock %}
+{% block cor_tema %}#F2F3FF{% endblock %}
+
+{% block topo %}
+<header class="topo-detalhe">
+    <a href="{{ url_for('campanhas') }}" class="voltar">
+        <img src="{{ url_for('static', filename='img/seta-direita.svg') }}" alt="" width="15" height="26">
+        <span class="sr-only">Voltar para campanhas</span>
+    </a>
+    <img src="{{ url_for('static', filename='img/logo-embaixa-master.svg') }}" alt="Embaixa Master" class="logo-detalhe" width="60" height="33">
+</header>
+{% endblock %}
+
+{% block conteudo %}
+<h1 class="sr-only">{{ campanha.titulo }}</h1>
+<div class="cartao campanha">
+    {{ campanha_cartao(campanha, com_imagem=true) }}
+</div>
+
+<p class="tarefa">{{ campanha.tarefa }}</p>
+
+<section class="cartao cartao-texto cartao-texto--sobre" aria-labelledby="sobreTitulo">
+    <h2 id="sobreTitulo">Sobre a campanha</h2>
+    <p class="texto-recolhido" id="sobreTexto">{{ campanha.descricao }}</p>
+    <button type="button" class="ler-mais" aria-expanded="false" aria-controls="sobreTexto">+Ler mais</button>
+</section>
+
+{# shortcut: "Quero participar!" só mostra um aviso; a inscrição depende do backend de campanhas. #}
+<button type="button" class="botao botao-largo" data-aviso="Demonstração: a inscrição ainda não é gravada.">Quero participar!</button>
+{% endblock %}

@@ -19,7 +19,7 @@ function updateProgressStats() {
     const progressPercentElement = document.getElementById('progressPercent');
     
     if (progressPercentElement) {
-        progressPercentElement.textContent = totalPercentage.toFixed(1).replace('.', ',') + '%';
+        progressPercentElement.textContent = Math.floor(totalPercentage) + '%';
     }
 }
 
@@ -28,20 +28,13 @@ function initializeData() {
     document.getElementById('userName').textContent = userData.name;
     document.getElementById('couponCode').textContent = userData.coupon;
     document.getElementById('salesValue').textContent = formatCurrency(userData.totalSales);
-    document.getElementById('listsValue').textContent = userData.totalLists;
-    
-    // Calcular progresso baseado nos milestones para a barra
-    const progress = calculateMilestoneProgress();
-    const percentage = progress.percentage;
-    
-    // Atualizar barra de progresso
-    document.getElementById('progressBar').style.width = percentage + '%';
-    
+
+    // Barra de progresso: largura = % da meta
+    document.getElementById('progressBar').style.width = calculateTotalProgress() + '%';
+
     // Atualizar porcentagem total da meta
     updateProgressStats();
-    
-    updateMilestones();
-    
+
     // Iniciar atualização dinâmica do cupom
     startCouponUpdate();
 }
@@ -98,72 +91,18 @@ function startCouponUpdate() {
     window.addEventListener('focus', updateCoupon);
 }
 
-// Formatar moeda
+// Formatar moeda: sem centavos quando o valor é inteiro (R$55.000, como no Figma)
 function formatCurrency(value) {
+    const casas = Number.isInteger(value) ? 0 : 2;
     return value.toLocaleString('pt-BR', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
+        minimumFractionDigits: casas,
+        maximumFractionDigits: casas
     });
 }
 
-// Atualizar milestones
-function updateMilestones() {
-    const milestones = [10000, 20000, 30000, 40000, 50000];
-    const dots = document.querySelectorAll('.milestone-dot');
-    const values = document.querySelectorAll('.milestone-value');
-    
-    milestones.forEach((milestone, index) => {
-        if (userData.totalSales >= milestone) {
-            dots[index].classList.add('active');
-            values[index].classList.add('active');
-        }
-    });
-}
-
-// Calcular progresso baseado nos milestones
-function calculateMilestoneProgress() {
-    const milestones = [0, 10000, 20000, 30000, 40000, 50000];
-    const totalSales = userData.totalSales;
-    
-    // Se já atingiu a meta final
-    if (totalSales >= userData.goal) {
-        return {
-            percentage: 100,
-            segmentPercentage: 100,
-            currentMilestone: milestones[milestones.length - 1],
-            nextMilestone: milestones[milestones.length - 1]
-        };
-    }
-    
-    // Encontrar em qual segmento (entre quais milestones) o usuário está
-    let currentMilestoneIndex = 0;
-    for (let i = milestones.length - 1; i >= 0; i--) {
-        if (totalSales >= milestones[i]) {
-            currentMilestoneIndex = i;
-            break;
-        }
-    }
-    
-    const currentMilestone = milestones[currentMilestoneIndex];
-    const nextMilestone = milestones[currentMilestoneIndex + 1] || userData.goal;
-    
-    // Calcular progresso percentual no segmento atual (0-100% entre os dois milestones)
-    const segmentRange = nextMilestone - currentMilestone;
-    const progressInSegment = totalSales - currentMilestone;
-    const segmentPercentage = segmentRange > 0 ? (progressInSegment / segmentRange) * 100 : 0;
-    
-    // Calcular posição percentual na barra completa (0-100% da barra total)
-    // Cada milestone representa 20% da barra (5 milestones = 0%, 20%, 40%, 60%, 80%, 100%)
-    const milestonePercentage = (currentMilestoneIndex / (milestones.length - 1)) * 100;
-    const segmentWidthPercentage = 100 / (milestones.length - 1);
-    const percentage = milestonePercentage + (segmentPercentage * segmentWidthPercentage / 100);
-    
-    return {
-        percentage: Math.min(percentage, 100),
-        segmentPercentage: Math.min(segmentPercentage, 100),
-        currentMilestone: currentMilestone,
-        nextMilestone: nextMilestone
-    };
+// Escapar texto antes de inserir em innerHTML
+function escapeHtml(texto) {
+    return String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 // Copiar cupom
@@ -380,21 +319,16 @@ async function loadRanking() {
             return;
         }
         
-        // Definir classes de medalha
-        const badgeClasses = ['gold', 'silver', 'bronze'];
-        
-        // Criar HTML do ranking
+        // Criar HTML do ranking (medalhas 1, 2 e 3 do Figma)
         let rankingHTML = '';
         ranking.forEach((user, index) => {
-            const badgeClass = badgeClasses[index] || '';
-            
             rankingHTML += `
                 <div class="ranking-item">
                     <div class="ranking-position">
-                        <div class="position-badge ${badgeClass}">${user.position}</div>
+                        <img class="position-badge" src="${MEDALHAS[index]}" alt="${escapeHtml(user.position)} lugar" width="22" height="27">
                     </div>
                     <div class="ranking-name">
-                        <span>${user.name || 'Sem nome'}</span>
+                        <span>${escapeHtml(user.name || 'Sem nome')}</span>
                     </div>
                 </div>
             `;
@@ -481,15 +415,13 @@ const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
         if (entry.isIntersecting) {
             const progressBar = document.getElementById('progressBar');
-            const progress = calculateMilestoneProgress();
             progressBar.style.width = '0%';
             setTimeout(() => {
-                progressBar.style.width = progress.percentage + '%';
+                progressBar.style.width = calculateTotalProgress() + '%';
             }, 100);
         }
     });
 }, { threshold: 0.5 });
 
 observer.observe(document.querySelector('.progress-section'));
-
 

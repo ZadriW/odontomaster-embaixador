@@ -1,205 +1,52 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Embaixador Master | Odonto Master</title>
-    <link rel="icon" type="image/png" href="{{ favicon_url }}">
-    <link rel="apple-touch-icon" href="{{ favicon_url }}">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/style.css') }}">
-</head>
-<body>
-    <div class="container">
-        <!-- Header -->
-        <header class="header">
-            <img src="{{ url_for('images', filename='logo-ranking.png') }}" alt="Embaixador Master - Odonto Master" class="logo">
-            <a href="{{ url_for('logout') }}" class="logout-btn" title="Sair">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                </svg>
-            </a>
-        </header>
+{% extends 'app_base.html' %}
+{% block titulo %}Métricas{% endblock %}
+{% block topo_classe %}topo--metricas{% endblock %}
 
-        <!-- Saudações -->
-        <section class="greeting">
-            <h1>Olá, <span class="user-name" id="userName">{{ user.name }}</span>!</h1>
-            <p>Acompanhe seu progresso como Embaixador da Odonto Master</p>
-        </section>
+{% block topo_conteudo %}
+<h1 class="saudacao">Olá, <strong class="user-name" id="userName">{{ user.name }}</strong></h1>
+<p class="cupom-rotulo">Esse é o seu cupom:</p>
+<button type="button" class="cupom" onclick="copyCoupon()">
+    <img src="{{ url_for('static', filename='img/copiar.svg') }}" alt="" class="cupom-icone" width="15" height="15">
+    <span class="sr-only">Copiar cupom</span>
+    <span id="couponCode">{{ user.coupon }}</span>
+</button>
+{% endblock %}
 
-        <!-- Cupom -->
-        <section class="coupon-section">
-            <h2>Seu Cupom de Desconto</h2>
-            <div class="coupon-code">
-                <div class="coupon-display">
-                    <span id="couponCode">{{ user.coupon }}</span>
-                </div>
-                <button class="copy-btn" onclick="copyCoupon()">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                    </svg>
-                    Copiar Cupom
-                </button>
-            </div>
-        </section>
+{% block conteudo %}
+{% set vendas = user.total_sales or 0 %}
+<section class="cartao vendas" aria-labelledby="vendasRotulo">
+    <img src="{{ url_for('static', filename='img/tendencia.svg') }}" alt="" class="vendas-icone" width="33" height="22">
+    <p class="vendas-valor"><span class="moeda">R$</span><span id="salesValue">{{ ("{:,.0f}" if vendas == vendas|round(0) else "{:,.2f}").format(vendas).replace(",", "X").replace(".", ",").replace("X", ".") }}</span></p>
+    <p class="vendas-rotulo" id="vendasRotulo">Suas vendas</p>
+</section>
 
-        <!-- Cards -->
-        <div class="cards-container">
-            <div class="card">
-                <div class="card-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                    </svg>
-                </div>
-                <h3>Suas Vendas</h3>
-                <div class="card-value">
-                    <span class="currency">R$</span>
-                    <span id="salesValue">{{ "{:,.2f}".format(user.total_sales).replace(",", "X").replace(".", ",").replace("X", ".") if user.total_sales else "0,00" }}</span>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                    </svg>
-                </div>
-                <h3>Suas Listas</h3>
-                <div class="card-value">
-                    <span id="listsValue">{{ user.total_lists }}</span>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-icon gold">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                    </svg>
-                </div>
-                <h3>Meta do Prêmio</h3>
-                <div class="card-value">
-                    <span class="currency">R$</span>
-                    <span id="goalValue">{{ "{:,.2f}".format(user.goal).replace(",", "X").replace(".", ",").replace("X", ".") if user.goal else "50.000,00" }}</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Progress Section -->
-        <section class="progress-section">
-            <div class="progress-header">
-                <div class="progress-title">
-                    <div class="progress-title-icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                        </svg>
-                    </div>
-                    <div>
-                        <h2>Progresso para o Prêmio</h2>
-                        <p>Continue indicando e ganhe!</p>
-                    </div>
-                </div>
-                <div class="progress-stats">
-                    <div class="current" id="progressPercent">0%</div>
-                    <div class="total">da meta alcançada</div>
-                </div>
-            </div>
-
-            <div class="progress-wrapper">
-                <div class="progress-bar-container">
-                    <div class="progress-bar" id="progressBar" style="width: 0%;">
-                        <div class="progress-bar-glow"></div>
-                    </div>
-                </div>
-                <div class="progress-labels">
-                    <span class="progress-label">R$ 0</span>
-                    <span class="progress-label end">R$ {{ "{:,.0f}".format(user.goal).replace(",", ".") }}</span>
-                </div>
-            </div>
-
-            <!-- Milestones -->
-            <div class="milestones">
-                <div class="milestone">
-                    <div class="milestone-dot">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
-                        </svg>
-                    </div>
-                    <span class="milestone-value">R$ 10k</span>
-                </div>
-                <div class="milestone">
-                    <div class="milestone-dot">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
-                        </svg>
-                    </div>
-                    <span class="milestone-value">R$ 20k</span>
-                </div>
-                <div class="milestone">
-                    <div class="milestone-dot">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
-                        </svg>
-                    </div>
-                    <span class="milestone-value">R$ 30k</span>
-                </div>
-                <div class="milestone">
-                    <div class="milestone-dot">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
-                        </svg>
-                    </div>
-                    <span class="milestone-value">R$ 40k</span>
-                </div>
-                <div class="milestone">
-                    <div class="milestone-dot">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
-                        </svg>
-                    </div>
-                    <span class="milestone-value">R$ 50k</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- Ranking Section -->
-        <section class="ranking-section">
-            <div class="ranking-header">
-                <div class="ranking-title">
-                    <div class="ranking-title-icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-                        </svg>
-                    </div>
-                    <div>
-                        <h2>Top 3 Embaixadores</h2>
-                        <p>Os embaixadores com mais vendas</p>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="ranking-list" id="rankingList">
-                <div class="ranking-loading">
-                    <p>Carregando ranking...</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- Footer -->
-        <footer class="footer">
-            <p>© 2026 <a href="#">Odonto Master</a>. Programa Embaixador Master.</p>
-        </footer>
+<section class="progress-section meta" aria-label="Sua meta">
+    <div class="meta-linha">
+        <span>Sua meta</span>
+        <span id="progressPercent">0%</span>
     </div>
+    <div class="meta-trilho">
+        <div class="progress-bar" id="progressBar" style="width: 0%;"></div>
+    </div>
+</section>
 
-    <!-- Toast -->
-    <div class="toast" id="toast">Cupom copiado com sucesso!</div>
+<section class="ranking-section" aria-labelledby="rankingTitulo">
+    <h2 class="sr-only" id="rankingTitulo">Top 3 embaixadores</h2>
+    <div class="ranking-list" id="rankingList">
+        <div class="ranking-loading">
+            <p>Carregando ranking…</p>
+        </div>
+    </div>
+</section>
+{% endblock %}
 
-    <!-- Dados do usuário para JavaScript -->
-    <script>
-        // Dados do usuário serializados como JSON pelo Jinja2
-        const userData = {{ user.to_dict()|tojson }};
-    </script>
-    <script src="{{ url_for('static', filename='JS/script.js') }}"></script>
-</body>
-</html>
+{% block toast %}Cupom copiado com sucesso!{% endblock %}
 
-
+{% block scripts %}
+<script>
+    // Dados do usuário serializados como JSON pelo Jinja2
+    const userData = {{ user.to_dict()|tojson }};
+    const MEDALHAS = [1, 2, 3].map(n => "{{ url_for('static', filename='img/') }}medalha-" + n + ".svg");
+</script>
+<script src="{{ url_for('static', filename='JS/script.js') }}"></script>
+{% endblock %}

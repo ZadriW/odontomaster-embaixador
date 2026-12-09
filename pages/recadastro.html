@@ -1,0 +1,22 @@
+{% extends 'app_base.html' %}
+{% block titulo %}Recadastro{% endblock %}
+{% block topo_classe %}topo--saudacao{% endblock %}
+
+{% block topo_conteudo %}
+<p class="saudacao">Olá, <strong>{{ user.name }}</strong></p>
+{% endblock %}
+
+{% block conteudo %}
+<h1 class="titulo-volta">EmbaixaMaster<br>está de volta!</h1>
+<p class="subtitulo">Confirme sua participação no semestre!</p>
+
+<section class="cartao cartao-texto" aria-labelledby="regulamentoTitulo">
+    <h2 id="regulamentoTitulo">Regulamento</h2>
+    <p class="texto-recolhido" id="regulamentoTexto">{{ regulamento }}</p>
+    <button type="button" class="ler-mais" aria-expanded="false" aria-controls="regulamentoTexto">+Ler mais</button>
+</section>
+
+{# shortcut: os dois botões só mostram um aviso; gravar a confirmação depende do backend de recadastro. #}
+<button type="button" class="botao botao-largo" data-aviso="Demonstração: a confirmação ainda não é gravada.">Quero continuar EmbaixaMaster!</button>
+<button type="button" class="link-acao" data-aviso="Demonstração: a desativação ainda não é gravada.">Desativar cadastro por enquanto.</button>
+{% endblock %}

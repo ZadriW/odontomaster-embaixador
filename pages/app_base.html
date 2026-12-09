@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="{% block cor_tema %}#002AFF{% endblock %}">
+    <title>{% block titulo %}Embaixa Master{% endblock %} | Odonto Master</title>
+    <link rel="icon" type="image/png" href="{{ favicon_url }}">
+    <link rel="apple-touch-icon" href="{{ favicon_url }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/style.css') }}">
+</head>
+<body class="{% block corpo_classe %}{% endblock %}">
+    <div class="tela">
+        {% block topo %}
+        <header class="topo {% block topo_classe %}{% endblock %}">
+            <div class="topo-barra">
+                <img src="{{ url_for('static', filename='img/logo-embaixa-master.svg') }}" alt="Embaixa Master" class="logo-topo" width="80" height="44">
+                <details class="menu">
+                    <summary aria-label="Abrir menu">
+                        <img src="{{ url_for('static', filename='img/menu.svg') }}" alt="" width="33" height="33">
+                    </summary>
+                    <nav class="menu-painel" aria-label="Menu">
+                        <a href="{{ url_for('dashboard') }}">Métricas</a>
+                        <a href="{{ url_for('campanhas') }}">Campanhas</a>
+                        <a href="{{ url_for('logout') }}">Sair</a>
+                    </nav>
+                </details>
+            </div>
+            {% block topo_conteudo %}{% endblock %}
+        </header>
+        {% endblock %}
+
+        <main class="conteudo container">
+            {% block conteudo %}{% endblock %}
+        </main>
+
+        {% set em_campanhas = request.endpoint in ('campanhas', 'campanha') %}
+        <nav class="nav-inferior" aria-label="Navegação principal">
+            <a href="{{ url_for('dashboard') }}" class="nav-item{% if not em_campanhas %} ativo{% endif %}"{% if not em_campanhas %} aria-current="page"{% endif %}>
+                <span class="nav-icone-metricas" aria-hidden="true"></span>
+                <span class="sr-only">Métricas</span>
+            </a>
+            <a href="{{ url_for('campanhas') }}" class="nav-item{% if em_campanhas %} ativo{% endif %}"{% if em_campanhas %} aria-current="page"{% endif %}>
+                {% if em_campanhas %}
+                <img src="{{ url_for('static', filename='img/nav-campanhas-ativo.svg') }}" alt="" class="nav-icone-campanhas">
+                {% else %}
+                <img src="{{ url_for('static', filename='img/nav-campanhas-inativo.svg') }}" alt="" class="nav-icone-campanhas">
+                {% endif %}
+                <span class="sr-only">Campanhas</span>
+            </a>
+        </nav>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">{% block toast %}{% endblock %}</div>
+    {% block scripts %}{% endblock %}
+    <script src="{{ url_for('static', filename='JS/telas.js') }}"></script>
+</body>
+</html>
