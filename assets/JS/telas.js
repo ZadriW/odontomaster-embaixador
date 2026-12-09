@@ -31,6 +31,18 @@
         fecharMenus(e.target.closest('.menu'));
     });
 
+    // "Ler mais" só aparece quando o texto foi cortado (na coluna larga do desktop ele costuma caber inteiro)
+    function ajustarLerMais() {
+        for (const botao of document.getElementsByClassName('ler-mais')) {
+            const texto = document.getElementById(botao.getAttribute('aria-controls'));
+            if (texto && !texto.classList.contains('aberto')) botao.hidden = texto.scrollHeight <= texto.clientHeight + 1;
+        }
+    }
+    let quadro;
+    window.addEventListener('resize', () => { cancelAnimationFrame(quadro); quadro = requestAnimationFrame(ajustarLerMais); });
+    document.fonts.ready.then(ajustarLerMais);
+    ajustarLerMais();
+
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         for (const menu of document.getElementsByClassName('menu')) {

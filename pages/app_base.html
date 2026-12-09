@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/style.css') }}">
 </head>
 <body class="{% block corpo_classe %}{% endblock %}">
+    {% set em_campanhas = request.endpoint in ('campanhas', 'campanha') %}
     <div class="tela">
         {% block topo %}
         <header class="topo {% block topo_classe %}{% endblock %}">
@@ -29,6 +30,12 @@
                         <a href="{{ url_for('logout') }}">Sair</a>
                     </nav>
                 </details>
+                {# Desktop: a faixa azul leva a navegação no lugar do ☰ e da barra inferior #}
+                <nav class="nav-topo" aria-label="Navegação principal">
+                    <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} class="ativo" aria-current="page"{% endif %}>Métricas</a>
+                    <a href="{{ url_for('campanhas') }}"{% if em_campanhas %} class="ativo" aria-current="page"{% endif %}>Campanhas</a>
+                    <a href="{{ url_for('logout') }}" class="nav-sair">Sair</a>
+                </nav>
             </div>
             {% block topo_conteudo %}{% endblock %}
         </header>
@@ -38,7 +45,6 @@
             {% block conteudo %}{% endblock %}
         </main>
 
-        {% set em_campanhas = request.endpoint in ('campanhas', 'campanha') %}
         <nav class="nav-inferior" aria-label="Navegação principal">
             <a href="{{ url_for('dashboard') }}" class="nav-item{% if not em_campanhas %} ativo{% endif %}"{% if not em_campanhas %} aria-current="page"{% endif %}>
                 <span class="nav-icone-metricas" aria-hidden="true"></span>

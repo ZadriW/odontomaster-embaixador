@@ -2,12 +2,15 @@
 {% from 'campanha_cartao.html' import campanha_cartao %}
 {% block titulo %}{{ campanha.titulo }}{% endblock %}
 {% block cor_tema %}#F2F3FF{% endblock %}
+{% block corpo_classe %}pagina-detalhe{% endblock %}
+{% block topo_classe %}topo--curto{% endblock %}
 
 {% block topo %}
+{{ super() }} {# faixa azul com a navegação: só aparece no desktop #}
 <header class="topo-detalhe">
     <a href="{{ url_for('campanhas') }}" class="voltar">
         <img src="{{ url_for('static', filename='img/seta-direita.svg') }}" alt="" width="15" height="26">
-        <span class="sr-only">Voltar para campanhas</span>
+        <span class="voltar-texto">Voltar para campanhas</span>
     </a>
     <img src="{{ url_for('static', filename='img/logo-embaixa-master.svg') }}" alt="Embaixa Master" class="logo-detalhe" width="60" height="33">
 </header>

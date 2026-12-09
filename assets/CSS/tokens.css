@@ -57,7 +57,16 @@
     --fs-titulo-lg: 2.268rem;   /* 36.3px: "Campanhas" */
     --fs-display: 2.452rem;     /* 39.2px: saudação e valor de vendas */
 
+    /* Desktop (≥ 1024px): sem Figma; mesma escala, um degrau acima */
+    --fs-nav: 1.125rem;         /* 18px: links da faixa azul */
+    --fs-titulo-desk: 3.25rem;  /* 52px: títulos de página */
+    --fs-display-desk: 3.5rem;  /* 56px: saudação */
+    --fs-moeda-desk: 2.25rem;   /* 36px: "R$" */
+    --fs-valor-desk: 4.5rem;    /* 72px: valor de vendas */
+
     /* Layout */
     --largura-app: 480px;
+    --largura-desk: 1120px;     /* conteúdo no desktop */
+    --raio-topo-desk: 64px;
     --sidebar-width: 280px;     /* admin */
 }
