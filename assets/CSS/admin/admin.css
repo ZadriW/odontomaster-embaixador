@@ -940,10 +940,11 @@ body {
 }
 
 .user-avatar {
+    flex: none;
     width: 42px;
     height: 42px;
     background: linear-gradient(135deg, var(--azul), var(--azul-logo));
-    border-radius: 12px;
+    border-radius: 50%;                 /* redondo, como a foto no app do embaixador */
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1181,10 +1182,11 @@ body {
 }
 
 .preview-avatar {
+    flex: none;
     width: 55px;
     height: 55px;
     background: linear-gradient(135deg, var(--azul), var(--azul-logo));
-    border-radius: 14px;
+    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1850,7 +1852,7 @@ body {
     flex: none;
     width: 36px;
     height: 36px;
-    border-radius: 10px;
+    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2136,12 +2138,13 @@ a.user-name:focus-visible,
     outline-offset: 2px;
 }
 
-.user-avatar--foto {
+/* Avatar com a foto do embaixador (lista, busca, modais, participantes) */
+.avatar-foto {
     overflow: hidden;
     padding: 0;
 }
 
-.user-avatar--foto img {
+.avatar-foto img {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -2214,7 +2217,7 @@ a.user-name:hover {
     width: 104px;
     height: 104px;
     overflow: hidden;
-    border-radius: 24px;
+    border-radius: 50%;
     background: linear-gradient(135deg, var(--azul), var(--azul-logo));
     font-size: 2rem;
     font-weight: 700;

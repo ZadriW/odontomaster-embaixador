@@ -9,6 +9,17 @@
 <h1 class="titulo-pagina">Dados Pessoais</h1>
 
 <section class="cartao dados-fixos" aria-label="Dados de acesso">
+    <div class="dados-foto">
+        <span class="dados-foto-img">
+            {% if user.foto %}<img src="{{ url_for('minha_foto') }}" alt="Sua foto do perfil" width="72" height="72">
+            {% else %}<span aria-hidden="true">{{ user.name|iniciais }}</span>{% endif %}
+        </span>
+        <div>
+            <button type="button" class="link-acao" data-trocar-foto aria-describedby="dadosFotoDica">{{ 'Trocar foto' if user.foto else 'Adicionar foto' }}</button>
+            <input type="file" accept="image/jpeg,image/png,image/webp" hidden data-foto-input>
+            <p class="dados-nota" id="dadosFotoDica">JPG, PNG ou WebP, até 5 MB. Vale na hora.</p>
+        </div>
+    </div>
     <dl>
         <div><dt>Nome</dt><dd>{{ user.name }}</dd></div>
         <div><dt>CPF</dt><dd>{{ user.cpf }}</dd></div>

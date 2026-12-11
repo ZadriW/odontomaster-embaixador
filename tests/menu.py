@@ -149,6 +149,63 @@ def executar(sandbox):
     assert adm.delete(url, headers={'X-Requested-With': 'fetch'}).get_json()['success']
     assert not os.path.exists(os.path.join(m.CARDS_DIR, segundo)) and c.get('/meu-card').status_code == 404
 
+    # Foto do perfil: o embaixador troca pelo app (menu e Dados Pessoais), vale na hora, sem aprovação
+    foto = lambda dados, cabecalho=True: c.post('/minha-foto', data={'foto': (io.BytesIO(dados), 'f.png')},
+                                                content_type='multipart/form-data',
+                                                headers={'X-Requested-With': 'fetch'} if cabecalho else {})
+    assert 'Adicionar foto do perfil' in c.get('/campanhas').get_data(as_text=True)
+    assert 'Adicionar foto' in c.get('/dados').get_data(as_text=True)
+    assert anonimo.post('/minha-foto').status_code == 302
+    assert foto(PNG, cabecalho=False).status_code == 415  # formulário forjado de outro site
+    assert foto(b'GIF89a' + b'\x00' * 20).status_code == 400
+    assert foto(b'').status_code == 400
+    with m.app.app_context():  # foto herdada do pedido de cadastro aprovado: o pedido aponta para o mesmo arquivo
+        herdada = 'cadastro-menu-teste.png'
+        os.makedirs(m.FOTOS_DIR, exist_ok=True)
+        open(os.path.join(m.FOTOS_DIR, herdada), 'wb').write(PNG)
+        m.db.session.add(m.Cadastro(nome='Rita Menu Teste', endereco='Rua A', cep='01310-100', bairro='Centro',
+                                    email='rita@teste.local', cpf=cpf, telefone='11987654321',
+                                    nascimento=m.date(2001, 3, 2), faculdade='USP', foto=herdada, status='aprovado',
+                                    termos_aceitos_em=m.datetime.now()))
+        m.db.session.get(m.User, rita).foto = herdada
+        m.db.session.commit()
+    assert foto(JPG).get_json()['success']
+    with m.app.app_context():
+        nova = m.db.session.get(m.User, rita).foto
+        assert nova.startswith(f'user-{rita}-') and nova.endswith('.jpg')
+        assert m.Cadastro.query.filter_by(cpf=cpf).one().foto is None
+    assert not os.path.exists(os.path.join(m.FOTOS_DIR, herdada))
+    assert c.get('/minha-foto').data == JPG
+    html = c.get('/campanhas').get_data(as_text=True)
+    assert 'Trocar foto do perfil' in html and 'menu-foto-pessoa' in html
+    assert 'Trocar foto' in c.get('/dados').get_data(as_text=True)
+    assert 'id="fotoRemover"' in adm.get(f'/admin/embaixadores/{rita}').get_data(as_text=True)
+
+    # Admin tira a foto inadequada
+    url_foto = f'/admin/api/embaixadores/{rita}/foto'
+    assert anonimo.delete(url_foto).status_code == 302  # sem corpo JSON, admin_required manda para o login
+    assert adm.delete(url_foto).get_json()['success']
+    assert adm.delete(url_foto).status_code == 404
+    assert not os.path.exists(os.path.join(m.FOTOS_DIR, nova)) and c.get('/minha-foto').status_code == 404
+    assert 'id="fotoRemover"' not in adm.get(f'/admin/embaixadores/{rita}').get_data(as_text=True)
+    assert foto(PNG).get_json()['success']  # e o embaixador pode mandar outra
+
+    # Admin mostra a foto no lugar da inicial: tabela do dashboard, lista da API, modal, busca e participantes
+    foto_admin = f'/admin/embaixadores/{rita}/foto'
+    html = adm.get('/admin/dashboard').get_data(as_text=True)
+    assert f'<img src="{foto_admin}"' in html and f'{{"id":{rita},"name":"Rita Menu Teste","foto":true,' in html
+    assert adm.get(foto_admin).data == PNG
+    assert next(u for u in adm.get('/admin/api/users').get_json() if u['id'] == rita)['foto'] is True
+    assert adm.get(f'/admin/api/user/{rita}').get_json()['foto'] is True
+    assert adm.get('/admin/api/busca?q=Rita Menu').get_json()['embaixadores'][0]['foto'] is True
+    with m.app.app_context():
+        campanha = m.Campanha.query.first().id
+        m.db.session.add(m.InscricaoCampanha(user_id=rita, campanha_id=campanha, status='pendente'))
+        m.db.session.commit()
+    inscricoes = adm.get(f'/admin/api/campanhas/{campanha}/inscricoes').get_json()
+    inscricoes = inscricoes['inscricoes'] if isinstance(inscricoes, dict) else inscricoes
+    assert next(i for i in inscricoes if i['user_id'] == rita)['foto'] is True
+
     # Excluir o embaixador leva o card e as alterações
     assert enviar(PNG).get_json()['success']
     with m.app.app_context():

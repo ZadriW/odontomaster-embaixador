@@ -77,10 +77,13 @@
     {% if embaixador %}
     <dialog class="menu-lateral" id="menuLateral" aria-label="Menu">
         <div class="menu-lateral-topo">
-            <span class="menu-foto">
+            {# O círculo do Figma (ícone de imagem) é o botão de adicionar/trocar a foto do perfil #}
+            <button type="button" class="menu-foto" data-trocar-foto aria-describedby="menuAviso"
+                    aria-label="{{ 'Trocar' if embaixador.foto else 'Adicionar' }} foto do perfil">
                 {% if embaixador.foto %}<img src="{{ url_for('minha_foto') }}" alt="" class="menu-foto-pessoa">
                 {% else %}<img src="{{ url_for('static', filename='img/imagem.png') }}" alt="" width="20" height="20">{% endif %}
-            </span>
+            </button>
+            <input type="file" accept="image/jpeg,image/png,image/webp" hidden data-foto-input>
             <button type="button" class="menu-fechar" aria-label="Fechar menu">
                 <img src="{{ url_for('static', filename='img/menu-azul.svg') }}" alt="" width="33" height="33">
             </button>

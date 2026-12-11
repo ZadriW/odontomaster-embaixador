@@ -75,11 +75,8 @@
         };
         const nada = '<span class="ficha-vazio">—</span>';
 
-        function avatar(p, tipo) {
-            const inicial = esc((p.nome || '?').trim().charAt(0).toUpperCase());
-            return p.foto
-                ? `<div class="user-avatar user-avatar--foto"><img src="/admin/${tipo}/${p.id}/foto" alt="" loading="lazy"></div>`
-                : `<div class="user-avatar" aria-hidden="true">${inicial}</div>`;
+        function avatar(p, tipo) {  // pedido usa a foto do pedido; embaixador e alteração, a do embaixador
+            return avatarEmbaixador(p.nome, p.foto ? `/admin/${tipo}/${p.id}/foto` : null);
         }
         const contato = (p) => (p.email || p.telefone)
             ? `<div class="user-details"><span>${esc(p.email || '')}</span><span class="user-cpf">${esc(p.telefone || '')}</span></div>`
@@ -200,6 +197,17 @@
             sessionStorage.setItem(AVISO, r.data.message);
             location.reload();
         }));
+
+        // ---- Foto do perfil: o embaixador troca pelo app sem aprovação; o admin tira a inadequada ----
+        const fotoRemover = $('fotoRemover');
+        if (fotoRemover) fotoRemover.addEventListener('click', async () => {
+            fotoRemover.disabled = true;
+            const r = await api('DELETE', `/admin/api/embaixadores/${id}/foto`);
+            fotoRemover.disabled = false;
+            if (!r.ok) return showToast(r.data.message || 'Não foi possível remover a foto.', 'error');
+            sessionStorage.setItem(AVISO, r.data.message);
+            location.reload();
+        });
 
         // ---- Card (arte do time que o embaixador baixa pelo menu) ----
         const cardInput = $('cardInput');

@@ -37,6 +37,49 @@
         addEventListener('pagehide', () => { if (menu.open) menu.close(); });
     }
 
+    // Foto do perfil (círculo do menu e Dados Pessoais): vale na hora; a página recarrega com a foto nova
+    const AVISO_FOTO = 'avisoFoto';
+    if (sessionStorage.getItem(AVISO_FOTO)) {
+        avisar(sessionStorage.getItem(AVISO_FOTO));
+        sessionStorage.removeItem(AVISO_FOTO);
+    }
+    for (const botao of document.querySelectorAll('[data-trocar-foto]')) {
+        const input = botao.nextElementSibling;
+        // Dentro do menu o toast ficaria atrás do fundo do dialog: o erro aparece no próprio menu
+        const erro = (mensagem) => {
+            const noMenu = botao.closest('dialog')?.querySelector('.menu-aviso');
+            if (noMenu) noMenu.textContent = mensagem;
+            else avisar(mensagem);
+        };
+        botao.addEventListener('click', () => input.click());
+        input.addEventListener('change', async () => {
+            if (!input.files.length) return;
+            const corpo = new FormData();
+            corpo.append('foto', input.files[0]);
+            input.value = '';
+            const rotulo = botao.textContent;
+            botao.disabled = true;
+            botao.setAttribute('aria-busy', 'true');
+            if (!botao.closest('dialog')) botao.textContent = 'Enviando foto…';
+            try {
+                // X-Requested-With: o servidor recusa envio de formulário vindo de outro site
+                const r = await fetch('/minha-foto', { method: 'POST', body: corpo, headers: { 'X-Requested-With': 'fetch' } });
+                if (r.redirected) return (location.href = r.url);  // sessão expirou: vai para o login
+                const data = await r.json().catch(() => ({}));
+                if (r.ok && data.success) {
+                    sessionStorage.setItem(AVISO_FOTO, data.message);
+                    return location.reload();
+                }
+                erro(data.message || 'Não foi possível enviar a foto. Tente de novo.');
+            } catch {
+                erro('Sem conexão. Tente de novo.');
+            }
+            botao.disabled = false;
+            botao.removeAttribute('aria-busy');
+            if (!botao.closest('dialog')) botao.textContent = rotulo;
+        });
+    }
+
     document.addEventListener('click', (e) => {
         const aviso = e.target.closest('[data-aviso]');
         // Dentro do menu o toast ficaria atrás do fundo do dialog: o aviso aparece no próprio menu

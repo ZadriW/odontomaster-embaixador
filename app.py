@@ -299,6 +299,7 @@ def serialize_admin_user(user, semester_sales=0.0):
     return {
         'id': user.id,
         'name': user.name,
+        'foto': bool(user.foto),
         'cpf': user.cpf,
         'coupon': user.coupon,
         'total_sales': user.total_sales,
@@ -753,6 +754,24 @@ def cadastro_concluido():
         return redirect(url_for('cadastro'))
     return render_template('cadastro_concluido.html', pedido=pedido)
 
+def ler_foto():
+    """Foto do campo 'foto' do envio. Retorna ((bytes, extensão), None) ou (None, resposta de erro)."""
+    if (request.content_length or 0) > FOTO_MAX_BYTES + 64 * 1024:
+        return None, (jsonify({'success': False, 'message': 'A foto deve ter no máximo 5 MB.'}), 413)
+    arquivo = request.files.get('foto')
+    conteudo = arquivo.read(FOTO_MAX_BYTES + 1) if arquivo else b''
+    if not conteudo:
+        return None, (jsonify({'success': False, 'message': 'Escolha uma foto.'}), 400)
+    if len(conteudo) > FOTO_MAX_BYTES:
+        return None, (jsonify({'success': False, 'message': 'A foto deve ter no máximo 5 MB.'}), 413)
+    # O tipo vem dos bytes do arquivo, nunca do nome ou do Content-Type enviados
+    extensao = next((ext for assinatura, ext in FOTO_TIPOS if conteudo.startswith(assinatura)), None)
+    if extensao is None and conteudo[:4] == b'RIFF' and conteudo[8:12] == b'WEBP':
+        extensao = 'webp'
+    if extensao is None:
+        return None, (jsonify({'success': False, 'message': 'Envie a foto em JPG, PNG ou WebP.'}), 400)
+    return (conteudo, extensao), None
+
 @app.route('/cadastro/foto', methods=['GET', 'POST'])
 def cadastro_foto():
     pedido = Cadastro.query.get(session['cadastro_id']) if session.get('cadastro_id') else None
@@ -761,21 +780,10 @@ def cadastro_foto():
     if request.method == 'GET':
         # Só quem fez o cadastro (pela sessão) vê a própria foto; a pasta não é pública
         return enviar_foto(pedido.foto, 'private, no-store')
-    if (request.content_length or 0) > FOTO_MAX_BYTES + 64 * 1024:
-        return jsonify({'success': False, 'message': 'A foto deve ter no máximo 5 MB.'}), 413
-
-    arquivo = request.files.get('foto')
-    conteudo = arquivo.read(FOTO_MAX_BYTES + 1) if arquivo else b''
-    if not conteudo:
-        return jsonify({'success': False, 'message': 'Escolha uma foto.'}), 400
-    if len(conteudo) > FOTO_MAX_BYTES:
-        return jsonify({'success': False, 'message': 'A foto deve ter no máximo 5 MB.'}), 413
-    # O tipo vem dos bytes do arquivo, nunca do nome ou do Content-Type enviados
-    extensao = next((ext for assinatura, ext in FOTO_TIPOS if conteudo.startswith(assinatura)), None)
-    if extensao is None and conteudo[:4] == b'RIFF' and conteudo[8:12] == b'WEBP':
-        extensao = 'webp'
-    if extensao is None:
-        return jsonify({'success': False, 'message': 'Envie a foto em JPG, PNG ou WebP.'}), 400
+    foto, erro = ler_foto()
+    if erro:
+        return erro
+    conteudo, extensao = foto
 
     os.makedirs(FOTOS_DIR, exist_ok=True)
     nome = f'cadastro-{pedido.id}.{extensao}'
@@ -893,10 +901,34 @@ def enviar_video(campanha_id):
     db.session.commit()
     return jsonify({'success': True, 'message': 'Vídeo enviado! Obrigada por participar.'})
 
-@app.route('/minha-foto')
+@app.route('/minha-foto', methods=['GET', 'POST'])
 @user_required
 def minha_foto():
-    return enviar_foto(get_current_user().foto)
+    """GET mostra a foto do perfil; POST troca (menu lateral e Dados Pessoais). Vale na hora, sem aprovação."""
+    user = get_current_user()
+    if request.method == 'GET':
+        return enviar_foto(user.foto)
+    if request.headers.get('X-Requested-With') != 'fetch':  # outro site não manda este cabeçalho sem CORS
+        return jsonify({'success': False, 'message': 'Envie pelo app.'}), 415
+    foto, erro = ler_foto()
+    if erro:
+        return erro
+    conteudo, extensao = foto
+    os.makedirs(FOTOS_DIR, exist_ok=True)
+    nome = f'user-{user.id}-{secrets.token_hex(4)}.{extensao}'
+    with open(os.path.join(FOTOS_DIR, nome), 'wb') as destino:
+        destino.write(conteudo)
+    trocar_foto(user, nome)
+    return jsonify({'success': True, 'message': 'Foto atualizada!'})
+
+def trocar_foto(user, nome):
+    """Troca (ou tira, com None) a foto do embaixador e apaga o arquivo antigo."""
+    antigo = user.foto
+    user.foto = nome
+    if antigo:  # o pedido de cadastro aprovado aponta para o mesmo arquivo da foto herdada
+        Cadastro.query.filter_by(foto=antigo).update({'foto': None})
+    db.session.commit()
+    apagar_foto(antigo)
 
 def apagar_foto(arquivo):
     if arquivo and os.path.exists(os.path.join(FOTOS_DIR, arquivo)):
@@ -1182,6 +1214,7 @@ def admin_get_user(user_id):
     return jsonify({
         'id': user.id,
         'name': user.name,
+        'foto': bool(user.foto),
         'cpf': user.cpf,
         'coupon': user.coupon,
         'total_sales': user.total_sales,
@@ -1509,6 +1542,16 @@ def admin_pedido(pedido_id):
 def admin_foto_embaixador(user_id):
     return enviar_foto((db.session.get(User, user_id) or abort(404)).foto)
 
+@app.route('/admin/api/embaixadores/<int:user_id>/foto', methods=['DELETE'])
+@admin_required
+def admin_remover_foto(user_id):
+    """A foto do perfil vale sem aprovação; o admin tira a que for inadequada."""
+    user = db.session.get(User, user_id)
+    if user is None or not user.foto:
+        return jsonify({'success': False, 'message': 'Este embaixador não tem foto.'}), 404
+    trocar_foto(user, None)
+    return jsonify({'success': True, 'message': 'Foto removida. O embaixador pode enviar outra pelo app.'})
+
 @app.route('/admin/pedidos/<int:pedido_id>/foto')
 @admin_required
 def admin_foto_pedido(pedido_id):
@@ -1517,7 +1560,7 @@ def admin_foto_pedido(pedido_id):
 @app.route('/admin/api/embaixadores/<int:user_id>', methods=['PUT'])
 @admin_required
 def admin_editar_embaixador(user_id):
-    """Ficha: nome e dados de contato. Cupom, vendas, listas e meta seguem no modal do Dashboard."""
+    """Ficha: nome e dados de contato. Cupom, vendas, listas e meta seguem no modal da seção Listas."""
     user = db.session.get(User, user_id)
     if user is None:
         return jsonify({'success': False, 'message': 'Embaixador não encontrado.'}), 404
@@ -1674,6 +1717,7 @@ def serializar_campanha(c):
 
 def serializar_inscricao(i):
     return {'id': i.id, 'user_id': i.user_id, 'nome': i.user.name, 'cpf': i.user.cpf, 'cupom': i.user.coupon,
+            'foto': bool(i.user.foto),
             'status': i.status, 'created_at': i.created_at.isoformat() if i.created_at else None,
             'video': bool(i.video),
             'video_enviado_em': i.video_enviado_em.isoformat() if i.video_enviado_em else None}
@@ -1822,7 +1866,7 @@ def admin_busca():
                  if termo in normalizar_busca(' '.join((c.titulo, c.resumo, c.premio, c.tarefa)))]
 
     return jsonify({
-        'embaixadores': [{'id': u.id, 'name': u.name, 'cpf': u.cpf, 'coupon': u.coupon}
+        'embaixadores': [{'id': u.id, 'name': u.name, 'cpf': u.cpf, 'coupon': u.coupon, 'foto': bool(u.foto)}
                          for u in embaixadores[:BUSCA_LIMITE]],
         'total_embaixadores': len(embaixadores),
         'campanhas': [{'id': c.id, 'titulo': c.titulo, 'resumo': c.resumo, 'situacao': c.situacao,

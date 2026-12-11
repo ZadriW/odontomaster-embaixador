@@ -87,6 +87,7 @@
                     </svg>
                     Editar dados
                 </button>
+                {% if pessoa.foto %}<button type="button" class="btn-secondary" id="fotoRemover">Remover foto</button>{% endif %}
                 {% endif %}
             </div>
         </section>
@@ -168,7 +169,7 @@
                     </span>
                     {% endcall %}
                 </dl>
-                <p class="ficha-nota">Vendas, listas, meta e cupom são alterados no <a href="{{ url_for('admin_dashboard') }}?editar={{ pessoa.id }}">Dashboard</a>.</p>
+                <p class="ficha-nota">Vendas, listas, meta e cupom são alterados no <a href="{{ url_for('admin_dashboard') }}?editar={{ pessoa.id }}">Listas</a>.</p>
             </section>
 
             {# Arte feita pelo time; o embaixador baixa em "Baixar meu card" no menu do app #}

@@ -117,6 +117,7 @@ html:has(.menu-lateral[open]) { overflow: hidden; }
 }
 .menu-foto img { width: 20px; height: 20px; } /* ícone de imagem: 60 ÷ 3 */
 .menu-foto .menu-foto-pessoa { width: 100%; height: 100%; object-fit: cover; }
+.menu-foto[aria-busy], .dados-foto [aria-busy] { opacity: 0.6; cursor: progress; }
 .menu-fechar { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -5.67px; border-radius: 50%; }
 .menu-fechar img { width: 32.67px; height: 32.67px; transform: scaleX(-1); } /* 98 ÷ 3, espelhado como no Figma */
 
@@ -930,6 +931,7 @@ dialog.janela-texto { padding: 24px 20px 14px; text-align: center; }
     .menu-sair:hover { text-decoration: underline; }
     .menu-abrir:hover, .menu-fechar:hover { background: color-mix(in srgb, var(--branco) 16%, transparent); }
     .menu-fechar:hover { background: var(--cartao); }
+    .menu-foto:hover { box-shadow: 0 0 0 2px var(--azul); }
     .cupom:hover #couponCode { text-decoration-thickness: 2.5px; }
     .ler-mais:hover, .link-acao:hover { text-decoration: underline; text-decoration-thickness: 2px; }
     .nav-topo a:not(.ativo):hover, .nav-sair:hover { background: color-mix(in srgb, var(--branco) 16%, transparent); }
@@ -946,6 +948,23 @@ dialog.janela-texto { padding: 24px 20px 14px; text-align: center; }
 .pagina-dados .cartao, .pagina-regulamento .cartao { margin-top: 16px; }
 .dados-fixos { padding: 18px 22px; }
 .dados-fixos dl { display: grid; gap: 10px; }
+.dados-foto { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.dados-foto-img {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 72px;
+    height: 72px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--azul);                   /* iniciais, quando não há foto */
+    color: var(--branco);
+    font-size: var(--fs-destaque);
+    font-weight: 700;
+}
+.dados-foto-img img { width: 100%; height: 100%; object-fit: cover; }
+.dados-foto .link-acao { margin: 0; color: var(--azul); font-weight: 600; }
+.dados-foto .dados-nota { margin-top: 4px; }
 .dados-fixos dt { color: var(--cinza); font-size: var(--fs-rotulo); }
 .dados-fixos dd { font-weight: 600; overflow-wrap: anywhere; }
 .dados-nota { margin-top: 12px; color: var(--cinza); font-size: var(--fs-rotulo); }

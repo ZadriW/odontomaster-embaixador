@@ -29,7 +29,7 @@
                 <h3>Embaixadores <span>${data.total_embaixadores}</span></h3>
                 ${data.embaixadores.map((u) => `
                     <a class="busca-item" href="/admin/embaixadores/${u.id}">
-                        <span class="busca-avatar" aria-hidden="true">${escapeHtml((u.name || '?').trim().charAt(0).toUpperCase())}</span>
+                        ${avatarEmbaixador(u.name, fotoEmbaixador(u), 'busca-avatar')}
                         <span class="busca-texto">
                             <span class="busca-titulo">${escapeHtml(u.name)}</span>
                             <span class="busca-sub">${escapeHtml(u.cpf)} · ${escapeHtml(u.coupon)}</span>

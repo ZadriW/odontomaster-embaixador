@@ -613,7 +613,7 @@ function updateUsersTable(users) {
         <tr data-user-id="${user.id}">
             <td>
                 <div class="user-info">
-                    <div class="user-avatar">${escapeHtml((user.name || '').charAt(0).toUpperCase())}</div>
+                    ${avatarEmbaixador(user.name, fotoEmbaixador(user))}
                     <div class="user-details">
                         <a class="user-name" href="/admin/embaixadores/${user.id}" title="Ver ficha">${escapeHtml(user.name)}</a>
                         <span class="user-cpf">${escapeHtml(user.cpf)}</span>
@@ -1153,7 +1153,7 @@ async function openEditModal(userId) {
         
         const user = await response.json();
         document.getElementById('editUserId').value = user.id;
-        document.getElementById('editAvatar').textContent = user.name.charAt(0).toUpperCase();
+        preencherAvatar(document.getElementById('editAvatar'), user.name, fotoEmbaixador(user));
         document.getElementById('editName').textContent = user.name;
         document.getElementById('editCoupon').textContent = user.coupon;
         document.getElementById('editCouponInput').value = user.coupon;
@@ -1392,11 +1392,11 @@ function openAddListModal(userId, userName) {
     const invoiceInput = document.getElementById('addListInvoiceNumber');
 
     if (hiddenId) hiddenId.value = userId;
-    if (avatar && userName) avatar.textContent = userName.charAt(0).toUpperCase();
+    // Tentar pegar cupom (e a foto) da linha selecionada
+    const row = document.querySelector(`tr[data-user-id="${userId}"]`);
+    if (avatar && userName) preencherAvatar(avatar, userName, row?.querySelector('.avatar-foto img')?.getAttribute('src'));
     if (nameEl) nameEl.textContent = userName || 'Embaixador';
 
-    // Tentar pegar cupom da linha selecionada
-    const row = document.querySelector(`tr[data-user-id="${userId}"]`);
     const couponText = row?.querySelector('.coupon-badge')?.textContent || '';
     if (couponEl) couponEl.textContent = couponText ? `Cupom: ${couponText}` : '';
 
@@ -1575,6 +1575,26 @@ async function deleteUser() {
 
 function escapeHtml(str) {
     return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---------- Avatar do embaixador: a foto redonda (como no app), ou a inicial quando não há foto ----------
+function fotoEmbaixador(pessoa) {
+    return pessoa && pessoa.foto ? `/admin/embaixadores/${pessoa.id}/foto` : null;
+}
+
+function conteudoAvatar(nome, fotoUrl) {
+    return fotoUrl
+        ? `<img src="${escapeHtml(fotoUrl)}" alt="" loading="lazy">`
+        : escapeHtml((nome || '').trim().charAt(0).toUpperCase() || '?');
+}
+
+function avatarEmbaixador(nome, fotoUrl, classe = 'user-avatar') {
+    return `<span class="${classe}${fotoUrl ? ' avatar-foto' : ''}" aria-hidden="true">${conteudoAvatar(nome, fotoUrl)}</span>`;
+}
+
+function preencherAvatar(el, nome, fotoUrl) {
+    el.classList.toggle('avatar-foto', Boolean(fotoUrl));
+    el.innerHTML = conteudoAvatar(nome, fotoUrl);
 }
 
 /** Minúsculas e sem acento, para a busca casar "clinico" com "Clínico" */

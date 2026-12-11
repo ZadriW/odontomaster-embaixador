@@ -262,7 +262,7 @@
         const visiveis = inscricoes.filter((i) => i.status === abaInscricoes);
         $('participantesLista').innerHTML = visiveis.length ? visiveis.map((i) => `
             <li class="participante" data-inscricao-id="${i.id}">
-                <div class="user-avatar" aria-hidden="true">${esc(i.nome.trim()[0] || '?').toUpperCase()}</div>
+                ${avatarEmbaixador(i.nome, fotoEmbaixador({ id: i.user_id, foto: i.foto }))}
                 <div class="user-details">
                     <span class="user-name">${esc(i.nome)}</span>
                     <span class="user-cpf">${esc(i.cpf)} · ${esc(i.cupom)}</span>

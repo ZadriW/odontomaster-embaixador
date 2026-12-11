@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Admin | Odonto Master</title>
+    <title>Listas | Admin Odonto Master</title>
     <link rel="icon" type="image/png" href="{{ favicon_url }}">
     <link rel="apple-touch-icon" href="{{ favicon_url }}">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -26,8 +26,8 @@
                     </svg>
                 </button>
                 <div>
-                    <h1>Painel Administrativo</h1>
-                    <p>Gerencie os embaixadores da Odonto Master</p>
+                    <h1>Listas</h1>
+                    <p>Vendas, listas e metas dos embaixadores da Odonto Master</p>
                 </div>
             </div>
             <div class="header-right">
@@ -131,7 +131,8 @@
                         <tr data-user-id="{{ user.id }}">
                             <td>
                                 <div class="user-info">
-                                    <div class="user-avatar">{{ user.name[0].upper() }}</div>
+                                    {% if user.foto %}<span class="user-avatar avatar-foto" aria-hidden="true"><img src="{{ url_for('admin_foto_embaixador', user_id=user.id) }}" alt="" loading="lazy"></span>
+                                    {% else %}<span class="user-avatar" aria-hidden="true">{{ user.name[:1]|upper }}</span>{% endif %}
                                     <div class="user-details">
                                         <a class="user-name" href="{{ url_for('admin_embaixador', user_id=user.id) }}" title="Ver ficha">{{ user.name }}</a>
                                         <span class="user-cpf">{{ user.cpf }}</span>
@@ -549,7 +550,7 @@
     <script>
         window.__ADMIN_USERS_INITIAL__ = [
             {% for u in users %}
-            {"id":{{ u.id }},"name":{{ u.name|tojson }},"cpf":{{ u.cpf|tojson }},"coupon":{{ u.coupon|tojson }},"total_sales":{{ u.total_sales|default(0) }},"total_lists":{{ u.total_lists|default(0) }},"goal":{{ u.goal|default(50000) }},"sales_last_semester":{{ u.sales_last_semester|default(0) }}}{% if not loop.last %},{% endif %}
+            {"id":{{ u.id }},"name":{{ u.name|tojson }},"foto":{{ (u.foto is not none)|tojson }},"cpf":{{ u.cpf|tojson }},"coupon":{{ u.coupon|tojson }},"total_sales":{{ u.total_sales|default(0) }},"total_lists":{{ u.total_lists|default(0) }},"goal":{{ u.goal|default(50000) }},"sales_last_semester":{{ u.sales_last_semester|default(0) }}}{% if not loop.last %},{% endif %}
             {% endfor %}
         ];
     </script>
