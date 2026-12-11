@@ -1,5 +1,8 @@
-{# Conteúdo do cartão de campanha, igual na lista e no detalhe. #}
-{% macro campanha_cartao(c, com_imagem=false) %}
+{# Conteúdo do cartão de campanha, igual na lista e no detalhe.
+   participando: badge verde "Você está participando" ao lado do prazo (Figma 72:91 / 72:229);
+   se a campanha já acabou, vira "Encerrada" em cinza (sem Figma).
+   solicitado: badge "Solicitado" da inscrição pendente (Figma 26:34). #}
+{% macro campanha_cartao(c, com_imagem=false, participando=false, solicitado=false) %}
 <span class="campanha-foto">
     {% if com_imagem %}<img src="{{ url_for('static', filename='img/imagem.png') }}" alt="" width="20" height="20">{% endif %}
 </span>
@@ -16,6 +19,14 @@
             {{ c.participantes }}<span class="sr-only"> participantes</span>
         </span>
     </span>
-    <span class="chip chip--contorno">Até dia {{ c.prazo }}</span>
+    <span class="campanha-prazo">
+        <span class="chip chip--contorno">Até dia {{ c.prazo }}</span>
+        {% if participando and c.situacao == 'encerrada' %}<span class="chip chip--encerrada">Encerrada</span>
+        {% elif participando %}<span class="chip chip--participando">Você está participando</span>
+        {% elif solicitado %}<span class="chip chip--solicitado">
+            <img src="{{ url_for('static', filename='img/solicitacao-enviada.svg') }}" alt="" width="13" height="13">
+            Solicitado
+        </span>{% endif %}
+    </span>
 </span>
 {% endmacro %}

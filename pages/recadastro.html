@@ -4,7 +4,7 @@
 {% block topo_classe %}topo--saudacao{% endblock %}
 
 {% block topo_conteudo %}
-<p class="saudacao">Olá, <strong>{{ user.name }}</strong></p>
+<p class="saudacao">Olá, <strong>{{ user.name|nome_curto }}</strong></p>
 {% endblock %}
 
 {% block conteudo %}

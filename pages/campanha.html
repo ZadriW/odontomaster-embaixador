@@ -16,13 +16,53 @@
 </header>
 {% endblock %}
 
+{# Envio do vídeo (Figma 72:91): o botão abre o seletor de arquivo; o envio mostra o progresso no rótulo. #}
+{% macro botao_video(rotulo, classe) %}
+<button type="button" class="{{ classe }}" id="enviarVideo"
+        data-url="{{ url_for('enviar_video', campanha_id=campanha.id) }}" data-max-mb="{{ video_max_mb }}">
+    {% if 'botao' in classe %}<img src="{{ url_for('static', filename='img/enviar-video.svg') }}" alt="" width="19" height="19">{% endif %}
+    <span>{{ rotulo }}</span>
+</button>
+<input type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm" hidden>
+<p class="sr-only" id="videoStatus" aria-live="polite"></p>
+{% endmacro %}
+
 {% block conteudo %}
-<h1 class="sr-only">{{ campanha.titulo }}</h1>
-<div class="cartao campanha">
-    {{ campanha_cartao(campanha, com_imagem=true) }}
+{% set participando = inscricao is not none and inscricao.status == 'aprovado' %}
+
+{% if participando and inscricao.video and campanha.situacao == 'encerrada' %}
+{# Figma 94:20: a campanha acabou depois que ele mandou o vídeo #}
+<div class="campanha-encerrada">
+    <h1 class="titulo-obrigada">Obrigada por participar!</h1>
+    <img src="{{ url_for('static', filename='img/campanha-encerrada.svg') }}" alt="" class="campanha-encerrada-check" width="513" height="512">
+    <p class="campanha-encerrada-texto">Campanha encerrada!</p>
 </div>
 
+{% elif participando and inscricao.video %}
+{# Figma 72:229: depois do vídeo, só o agradecimento e o cartão (cinza, com o badge verde) #}
+<h1 class="titulo-obrigada">Obrigada por participar!</h1>
+<div class="cartao campanha campanha--obrigada">
+    {{ campanha_cartao(campanha, com_imagem=true, participando=true) }}
+</div>
+{% if campanha.situacao == 'ativa' %}
+{# Sem Figma: trocar o vídeo enquanto a campanha está aberta (arquivo errado acontece) #}
+{{ botao_video('Enviar outro vídeo', 'link-acao link-acao--video') }}
+{% endif %}
+
+{% else %}
+<h1 class="sr-only">{{ campanha.titulo }}</h1>
+<div class="cartao campanha{% if participando and campanha.situacao != 'encerrada' %} campanha--participando{% endif %}">
+    {{ campanha_cartao(campanha, com_imagem=true, participando=participando) }}
+</div>
+
+{% if campanha.rede == 'instagram' %}
+<p class="tarefa tarefa--instagram">
+    <img src="{{ url_for('static', filename='img/instagram-circulo.svg') }}" alt="Instagram:" width="46" height="46">
+    {{ campanha.tarefa }}
+</p>
+{% else %}
 <p class="tarefa">{{ campanha.tarefa }}</p>
+{% endif %}
 
 <section class="cartao cartao-texto cartao-texto--sobre" aria-labelledby="sobreTitulo">
     <h2 id="sobreTitulo">Sobre a campanha</h2>
@@ -30,6 +70,36 @@
     <button type="button" class="ler-mais" aria-expanded="false" aria-controls="sobreTexto">+Ler mais</button>
 </section>
 
-{# shortcut: "Quero participar!" só mostra um aviso; a inscrição depende do backend de campanhas. #}
-<button type="button" class="botao botao-largo" data-aviso="Demonstração: a inscrição ainda não é gravada.">Quero participar!</button>
+{% macro solicitacao_enviada() %}
+<p class="botao botao-largo botao--enviado" id="inscricaoEstado" tabindex="-1">
+    <img src="{{ url_for('static', filename='img/solicitacao-enviada.svg') }}" alt="" width="19" height="19">
+    Solicitação enviada
+</p>
+{% endmacro %}
+
+{% if participando %}
+    {% if campanha.situacao == 'ativa' %}
+    {{ botao_video('Enviar vídeo para o time', 'botao botao-largo botao-video') }}
+    {% elif campanha.situacao == 'pendente' %}
+    <p class="aviso-campanha">O envio do vídeo abre em {{ campanha.inicio.strftime('%d/%m') }}.</p>
+    {% else %}
+    <p class="aviso-campanha">O prazo para enviar o vídeo terminou em {{ campanha.prazo }}.</p>
+    {% endif %}
+{% elif inscricao and inscricao.status == 'recusado' %}
+<p class="botao botao-largo botao--recusado" id="inscricaoEstado">Inscrição não aprovada</p>
+{% elif inscricao %}
+{{ solicitacao_enviada() }}
+{% else %}
+<button type="button" class="botao botao-largo" id="queroParticipar" aria-haspopup="dialog">Quero participar!</button>
+<template id="modeloEnviado">{{ solicitacao_enviada() }}</template>
+<dialog id="confirmarInscricao" class="janela janela-texto" aria-labelledby="confirmarTitulo" aria-describedby="confirmarTexto"
+        data-url="{{ url_for('inscrever_campanha', campanha_id=campanha.id) }}">
+    <h2 id="confirmarTitulo">Confirmar inscrição?</h2>
+    <p id="confirmarTexto">Você vai pedir para participar da <strong>{{ campanha.titulo }}</strong>. O time Odonto Master analisa o pedido e libera a sua participação.</p>
+    <p class="janela-erro" role="alert" hidden></p>
+    <button type="button" class="botao botao-largo" data-confirmar>Sim, quero participar</button>
+    <form method="dialog"><button class="link-acao">Cancelar</button></form>
+</dialog>
+{% endif %}
+{% endif %}
 {% endblock %}

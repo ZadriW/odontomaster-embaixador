@@ -11,7 +11,23 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/rolagem.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/transicoes.css') }}">
+    <script>
+        // Transição entre telas (transicoes.css): diz se a navegação avança ou volta na ordem do app.
+        // Fica no <head> porque pagereveal dispara antes do primeiro quadro da página nova.
+        addEventListener('pagereveal', (e) => {
+            if (!e.viewTransition || !window.navigation || !navigation.activation.from) return;
+            const ordem = (url) => {
+                const p = new URL(url).pathname;
+                return { '/dashboard': 0, '/recadastro': 1, '/campanhas': 2 }[p] ?? (/^\/campanhas\/\d+$/.test(p) ? 3 : null);
+            };
+            const de = ordem(navigation.activation.from.url), para = ordem(location.href);
+            if (de === null || para === null) return;
+            e.viewTransition.types.add(para >= de ? 'avancar' : 'voltar');
+        });
+    </script>
 </head>
 <body class="{% block corpo_classe %}{% endblock %}">
     {% set em_campanhas = request.endpoint in ('campanhas', 'campanha') %}
@@ -20,6 +36,14 @@
         <header class="topo {% block topo_classe %}{% endblock %}">
             <div class="topo-barra">
                 <img src="{{ url_for('static', filename='img/logo-embaixa-master.svg') }}" alt="Embaixa Master" class="logo-topo" width="80" height="44">
+                {# Desktop: a faixa azul leva a navegação no lugar do ☰ e da barra inferior #}
+                <nav class="nav-topo" aria-label="Navegação principal">
+                    <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} class="ativo" aria-current="page"{% endif %}>Métricas</a>
+                    <a href="{{ url_for('campanhas') }}"{% if em_campanhas %} class="ativo" aria-current="page"{% endif %}>Campanhas</a>
+                </nav>
+                {# Foto + nome ao lado do Sair/☰. Em Métricas eles estão na saudação, e de lá "voam" para cá na transição #}
+                {% if embaixador and request.endpoint != 'dashboard' %}{% from '_perfil.html' import perfil %}{{ perfil(embaixador) }}{% endif %}
+                <a href="{{ url_for('logout') }}" class="nav-sair">Sair</a>
                 <details class="menu">
                     <summary aria-label="Abrir menu">
                         <img src="{{ url_for('static', filename='img/menu.svg') }}" alt="" width="33" height="33">
@@ -30,14 +54,8 @@
                         <a href="{{ url_for('logout') }}">Sair</a>
                     </nav>
                 </details>
-                {# Desktop: a faixa azul leva a navegação no lugar do ☰ e da barra inferior #}
-                <nav class="nav-topo" aria-label="Navegação principal">
-                    <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} class="ativo" aria-current="page"{% endif %}>Métricas</a>
-                    <a href="{{ url_for('campanhas') }}"{% if em_campanhas %} class="ativo" aria-current="page"{% endif %}>Campanhas</a>
-                    <a href="{{ url_for('logout') }}" class="nav-sair">Sair</a>
-                </nav>
             </div>
-            {% block topo_conteudo %}{% endblock %}
+            <div class="topo-conteudo">{% block topo_conteudo %}{% endblock %}</div>
         </header>
         {% endblock %}
 

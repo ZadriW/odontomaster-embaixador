@@ -1,10 +1,11 @@
 {% extends 'app_base.html' %}
+{% from '_perfil.html' import perfil %}
 {% block titulo %}Métricas{% endblock %}
 {% block corpo_classe %}pagina-metricas{% endblock %}
 {% block topo_classe %}topo--metricas{% endblock %}
 
 {% block topo_conteudo %}
-<h1 class="saudacao">Olá, <strong class="user-name" id="userName">{{ user.name }}</strong></h1>
+{{ perfil(user, grande=true, titulo=true, id_nome='userName') }}
 <p class="cupom-rotulo">Esse é o seu cupom:</p>
 <button type="button" class="cupom" onclick="copyCoupon()">
     <img src="{{ url_for('static', filename='img/copiar.svg') }}" alt="" class="cupom-icone" width="15" height="15">
@@ -47,7 +48,6 @@
 <script>
     // Dados do usuário serializados como JSON pelo Jinja2
     const userData = {{ user.to_dict()|tojson }};
-    const MEDALHAS = [1, 2, 3].map(n => "{{ url_for('static', filename='img/') }}medalha-" + n + ".svg");
 </script>
 <script src="{{ url_for('static', filename='JS/script.js') }}"></script>
 {% endblock %}

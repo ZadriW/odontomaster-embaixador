@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="46" height="46" viewBox="0 0 512 512">
+  <!-- Recriado do PNG do Figma (image 11, nós 67:70 / 72:275): cores e medidas tiradas da imagem de 512px -->
+  <defs>
+    <linearGradient id="degrade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0.17" stop-color="#FAD80C"/>
+      <stop offset="0.27" stop-color="#FDAD2C"/>
+      <stop offset="0.5" stop-color="#FF2077"/>
+      <stop offset="0.73" stop-color="#A01CB0"/>
+      <stop offset="0.83" stop-color="#761CCB"/>
+    </linearGradient>
+    <clipPath id="disco"><circle cx="256" cy="256" r="256"/></clipPath>
+  </defs>
+  <circle cx="256" cy="256" r="256" fill="url(#degrade)"/>
+  <!-- brilho: arco branco a 8% sobre a metade superior esquerda -->
+  <circle cx="-242" cy="-242" r="762" fill="#FFFFFF" fill-opacity="0.08" clip-path="url(#disco)"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="22">
+    <rect x="133" y="133" width="246" height="246" rx="59"/>
+    <circle cx="256" cy="256" r="57"/>
+  </g>
+  <circle cx="328.5" cy="182.5" r="16" fill="#FFFFFF"/>
+</svg>

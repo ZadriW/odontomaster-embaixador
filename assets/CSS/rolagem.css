@@ -1,0 +1,43 @@
+/* Barras de rolagem no visual do EmbaixaMaster, no lugar do branco padrão do navegador.
+   Cores do tema lilás por padrão; o admin troca só as variáveis em admin.css.
+   Polegar com ≥ 3:1 sobre o fundo (WCAG 1.4.11); no hover vai para a cor cheia.
+   Celulares usam barras sobrepostas do sistema e ignoram estas regras. */
+:root {
+    --rolagem-polegar: color-mix(in srgb, var(--azul) 60%, var(--lilas));   /* 3.3:1 sobre --lilas */
+    --rolagem-polegar-hover: var(--azul);
+    --rolagem-trilho: transparent;
+}
+
+/* Chrome, Edge e Safari: polegar em pílula. A borda transparente afina o desenho sem diminuir a área de pegar. */
+::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+    background: var(--rolagem-trilho);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--rolagem-polegar) padding-box;
+    border: 3px solid transparent;
+    border-radius: var(--raio-pilula);
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+    background-color: var(--rolagem-polegar-hover);
+}
+
+::-webkit-scrollbar-button {
+    display: none;
+}
+
+/* Firefox só aceita cores (sem pílula). Fica fora do Chrome, onde scrollbar-color desligaria o ::-webkit-scrollbar. */
+@supports not selector(::-webkit-scrollbar) {
+    :root {
+        scrollbar-width: thin;
+        scrollbar-color: var(--rolagem-polegar) var(--rolagem-trilho);
+    }
+}

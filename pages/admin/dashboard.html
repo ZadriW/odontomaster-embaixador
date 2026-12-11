@@ -8,45 +8,12 @@
     <link rel="apple-touch-icon" href="{{ favicon_url }}">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/rolagem.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/admin/admin.css') }}">
 </head>
 <body>
-    <!-- Sidebar -->
-    <aside class="sidebar">
-        <div class="sidebar-header">
-            <img src="{{ url_for('static', filename='img/logo-embaixa-master.svg') }}" alt="Embaixa Master" class="sidebar-logo">
-            <span class="admin-label">ADMIN</span>
-        </div>
-        
-        <nav class="sidebar-nav">
-            <a href="{{ url_for('admin_dashboard') }}" class="nav-item active">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                </svg>
-                <span>Dashboard</span>
-            </a>
-        </nav>
-        
-        <div class="sidebar-footer">
-            <div class="admin-info">
-                <div class="admin-avatar">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                    </svg>
-                </div>
-                <div class="admin-details">
-                    <span class="admin-name">{{ admin.name }}</span>
-                    <span class="admin-role">Administrador</span>
-                </div>
-            </div>
-            <a href="{{ url_for('admin_logout') }}" class="logout-link">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                </svg>
-                <span>Sair</span>
-            </a>
-        </div>
-    </aside>
+    {% set secao = 'dashboard' %}
+    {% include 'admin/_sidebar.html' %}
 
     <!-- Main Content -->
     <main class="main-content">
@@ -64,12 +31,8 @@
                 </div>
             </div>
             <div class="header-right">
-                <div class="search-box">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                    </svg>
-                    <input type="text" id="searchInput" placeholder="Buscar usuário...">
-                </div>
+                {% set busca_id = 'searchInput' %}
+                {% include 'admin/_busca.html' %}
             </div>
         </header>
 
@@ -170,7 +133,7 @@
                                 <div class="user-info">
                                     <div class="user-avatar">{{ user.name[0].upper() }}</div>
                                     <div class="user-details">
-                                        <span class="user-name">{{ user.name }}</span>
+                                        <a class="user-name" href="{{ url_for('admin_embaixador', user_id=user.id) }}" title="Ver ficha">{{ user.name }}</a>
                                         <span class="user-cpf">{{ user.cpf }}</span>
                                     </div>
                                 </div>
@@ -216,15 +179,8 @@
                     </tbody>
                 </table>
             </div>
+            <nav class="paginacao" id="paginacaoEmbaixadores" aria-label="Páginas de embaixadores" hidden></nav>
             
-            {% if not users %}
-            <div class="empty-state">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <p>Nenhum embaixador cadastrado ainda.</p>
-            </div>
-            {% endif %}
         </section>
     </main>
 
@@ -478,6 +434,19 @@
                         </div>
                         <span class="input-hint">Senha mínima de 6 caracteres</span>
                     </div>
+
+                    <div class="form-group">
+                        <label for="createCampanha">Campanha <span class="label-opcional">(opcional)</span></label>
+                        <div class="input-wrapper">
+                            <select id="createCampanha" name="campanha_id"{% if not campanhas %} disabled{% endif %}>
+                                <option value="">{{ 'Nenhuma' if campanhas else 'Nenhuma campanha aberta' }}</option>
+                                {% for c in campanhas %}
+                                <option value="{{ c.id }}">{{ c.titulo }} · {{ 'ativa' if c.situacao == 'ativa' else 'começa ' ~ c.inicio.strftime('%d/%m') }} · até {{ c.prazo }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <span class="input-hint">O embaixador já entra aprovado na campanha escolhida</span>
+                    </div>
                     
                     <div class="form-actions">
                         <button type="button" class="btn-secondary" onclick="closeCreateModal()">Cancelar</button>
@@ -587,6 +556,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <script src="{{ url_for('static', filename='JS/admin/admin.js') }}"></script>
+    <script src="{{ url_for('static', filename='JS/admin/busca.js') }}"></script>
 </body>
 </html>
 

@@ -25,7 +25,9 @@ function updateProgressStats() {
 
 // Inicializar dados
 function initializeData() {
-    document.getElementById('userName').textContent = userData.name;
+    // Primeiro e último nome, como o servidor mostra no cabeçalho (filtro nome_curto)
+    const partesNome = (userData.name || '').trim().split(/\s+/);
+    document.getElementById('userName').textContent = partesNome.length > 1 ? partesNome[0] + ' ' + partesNome[partesNome.length - 1] : partesNome[0];
     document.getElementById('couponCode').textContent = userData.coupon;
     document.getElementById('salesValue').textContent = formatCurrency(userData.totalSales);
 
@@ -319,13 +321,13 @@ async function loadRanking() {
             return;
         }
         
-        // Criar HTML do ranking (medalhas 1, 2 e 3 do Figma)
+        // Criar HTML do ranking: medalhas do Figma pintadas em ouro, prata e bronze pelo CSS (.ranking-item:nth-child)
         let rankingHTML = '';
         ranking.forEach((user, index) => {
             rankingHTML += `
                 <div class="ranking-item">
                     <div class="ranking-position">
-                        <img class="position-badge" src="${MEDALHAS[index]}" alt="${escapeHtml(user.position)} lugar" width="22" height="27">
+                        <span class="position-badge" role="img" aria-label="${escapeHtml(user.position)} lugar"></span>
                     </div>
                     <div class="ranking-name">
                         <span>${escapeHtml(user.name || 'Sem nome')}</span>

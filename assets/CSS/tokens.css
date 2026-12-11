@@ -6,12 +6,16 @@
     --azul: #002AFF;            /* ação primária, cabeçalho, destaques */
     --azul-logo: #2548FF;       /* "embaixa" no logo */
     --azul-escuro: #001999;     /* fim do degradê dos nomes do ranking */
+    --azul-noite: #001371;      /* botão "Solicitação enviada" */
     --azul-200: #C3CDFF;        /* botão inativo do menu inferior */
     --lilas: #F2F3FF;           /* fundo das telas */
+    --lilas-chip: #9AA9F8;      /* badge "Solicitado" (Figma 94:187) */
     --marinho: #00051F;         /* contorno do logo; base do admin */
     --marinho-900: #00020F;
     --marinho-800: #0D1640;     /* superfícies do admin */
     --amarelo: #FEE838;         /* estrela do logo; destaque do admin */
+    --verde: #00CF26;           /* badge "Você está participando" (Figma 72:200) */
+    --verde-cartao: #C4F7C2;    /* cartão da campanha em que participa: rgba(107,255,77,.34) do Figma composto sobre --lilas */
     --branco: #FFFFFF;
     --preto: #000000;
 
@@ -28,12 +32,27 @@
     --sucesso-claro: #34D399;
     --erro: #EF4444;
     --erro-escuro: #DC2626;
+    --erro-texto: color-mix(in srgb, var(--erro-escuro) 85%, var(--preto)); /* erro em texto pequeno: AA sobre --lilas */
 
     /* Degradês do Figma */
     --degrade-nome: linear-gradient(173.33deg, var(--azul) 44.64%, var(--azul-escuro) 96.19%);
     --degrade-tarefa: linear-gradient(90deg,
         rgba(230, 134, 37, 0.34) 4.33%, rgba(207, 58, 133, 0.34) 20.92%,
         rgba(209, 58, 132, 0.34) 66.76%, rgba(125, 63, 182, 0.34) 100%);
+
+    /* Metais do Top 3 (sem Figma): claro → base → escuro, para dar o reflexo de metal */
+    --ouro-claro: #FFE9A0;
+    --ouro: #D9A520;
+    --ouro-escuro: #8A6410;
+    --prata-claro: #F4F6F9;
+    --prata: #A3ADBA;
+    --prata-escuro: #545D6A;
+    --bronze-claro: #F5C9A0;
+    --bronze: #B8682E;
+    --bronze-escuro: #6E3A14;
+    --metal-ouro: linear-gradient(135deg, var(--ouro-claro) 0%, var(--ouro) 42%, var(--ouro-escuro) 100%);
+    --metal-prata: linear-gradient(135deg, var(--prata-claro) 0%, var(--prata) 42%, var(--prata-escuro) 100%);
+    --metal-bronze: linear-gradient(135deg, var(--bronze-claro) 0%, var(--bronze) 42%, var(--bronze-escuro) 100%);
 
     /* Sombras */
     --sombra-cartao: inset 1px 1.5px 5px rgba(0, 5, 31, 0.05), inset -1px -1.5px 5px rgba(255, 255, 255, 0.45);

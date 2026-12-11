@@ -1,0 +1,18 @@
+{# Foto + "Nome Sobrenome" do embaixador logado, na faixa azul.
+   grande: Métricas e Recadastro (com "Olá,"); compacto: demais telas. Sem foto, mostra as iniciais. #}
+{% macro perfil(embaixador, grande=false, titulo=false, id_nome='') %}
+{% set tag = 'h1' if titulo else 'p' %}
+<div class="perfil{% if grande %} perfil--grande{% endif %}">
+    <span class="perfil-foto" aria-hidden="true">
+        {% if embaixador.foto %}
+        <img src="{{ url_for('minha_foto') }}" alt="" width="64" height="64">
+        {% else %}
+        {{ embaixador.name|iniciais }}
+        {% endif %}
+    </span>
+    <{{ tag }} class="perfil-nome">
+        {% if grande %}<span class="perfil-ola">Olá,</span>{% endif %}
+        <strong{% if id_nome %} id="{{ id_nome }}" class="user-name"{% endif %}>{{ embaixador.name|nome_curto }}</strong>
+    </{{ tag }}>
+</div>
+{% endmacro %}

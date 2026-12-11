@@ -1,0 +1,70 @@
+/* Transição entre as telas do app logado (View Transitions entre documentos).
+   Só o app_base.html liga este arquivo: login, acesso e cadastro trocam de página sem animar.
+   Avançar (Métricas → Recadastro → Campanhas → Detalhe): o conteúdo antigo sai para a direita
+   e a faixa azul muda de altura. Voltar: o espelho. A direção vem do script no <head> do app_base.
+   Navegador sem suporte (Firefox): troca normal de página. */
+
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) {
+    @view-transition { navigation: none; }
+}
+
+/* Partes que se movem separadamente. Cada nome existe no máximo uma vez por página. */
+.topo { view-transition-name: faixa; }
+.topo-barra { view-transition-name: barra; }          /* logo, abas, Sair e ☰ ficam no lugar */
+.topo-conteudo { view-transition-name: topo-conteudo; }
+.conteudo { view-transition-name: conteudo; }
+.nav-inferior { view-transition-name: nav-inferior; } /* barra inferior parada */
+.perfil-foto { view-transition-name: perfil-foto; }   /* um perfil por página: saudação (Métricas) ou chip */
+.perfil-nome strong { view-transition-name: perfil-nome; }
+
+::view-transition-group(*) {
+    animation-duration: 420ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* O fundo lilás é igual nas duas páginas: troca sem animar */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; }
+
+/* Faixa azul: o grupo muda de altura e corta o excesso; as imagens ficam presas pela base,
+   então os cantos arredondados não esticam enquanto ela encolhe ou cresce.
+   As duas são o mesmo azul: sem crossfade e sem mistura, a mais alta cobre o grupo inteiro
+   (com crossfade, a sobra da mais alta ficava semitransparente no topo) */
+::view-transition-group(faixa) { overflow: clip; }
+::view-transition-image-pair(faixa) { isolation: auto; }
+::view-transition-old(faixa),
+::view-transition-new(faixa) {
+    height: 100%;
+    object-fit: none;
+    object-position: 50% 100%;
+    animation: none;
+    mix-blend-mode: normal;
+}
+/* Faixa só de um lado (Detalhe no celular não tem faixa): some ou surge num fade */
+::view-transition-old(faixa):only-child { animation: vt-some 200ms ease-in both; }
+::view-transition-new(faixa):only-child { animation: vt-surge 300ms ease-out both; }
+
+/* Conteúdo: o antigo sai num fade curto para um lado e o novo chega do lado oposto */
+html:active-view-transition-type(avancar)::view-transition-old(conteudo),
+html:active-view-transition-type(avancar)::view-transition-old(topo-conteudo) {
+    animation: vt-sai-direita 200ms ease-in both;
+}
+html:active-view-transition-type(avancar)::view-transition-new(conteudo),
+html:active-view-transition-type(avancar)::view-transition-new(topo-conteudo) {
+    animation: vt-entra-da-esquerda 300ms ease-out 120ms both;
+}
+html:active-view-transition-type(voltar)::view-transition-old(conteudo),
+html:active-view-transition-type(voltar)::view-transition-old(topo-conteudo) {
+    animation: vt-sai-esquerda 200ms ease-in both;
+}
+html:active-view-transition-type(voltar)::view-transition-new(conteudo),
+html:active-view-transition-type(voltar)::view-transition-new(topo-conteudo) {
+    animation: vt-entra-da-direita 300ms ease-out 120ms both;
+}
+
+@keyframes vt-sai-direita { to { opacity: 0; transform: translateX(32px); } }
+@keyframes vt-sai-esquerda { to { opacity: 0; transform: translateX(-32px); } }
+@keyframes vt-entra-da-esquerda { from { opacity: 0; transform: translateX(-32px); } }
+@keyframes vt-entra-da-direita { from { opacity: 0; transform: translateX(32px); } }
+@keyframes vt-some { to { opacity: 0; } }
+@keyframes vt-surge { from { opacity: 0; } }

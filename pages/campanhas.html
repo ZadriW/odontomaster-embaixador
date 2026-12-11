@@ -4,16 +4,36 @@
 {% block corpo_classe %}pagina-campanhas{% endblock %}
 {% block topo_classe %}topo--curto{% endblock %}
 
-{% block conteudo %}
-<h1 class="titulo-pagina">Campanhas</h1>
+{% macro lista(itens, participando=false) %}
 <ul class="lista-campanhas">
-    {% for c in campanhas %}
+    {% for c in itens %}
     <li>
-        <a href="{{ url_for('campanha', campanha_id=c.id) }}" class="cartao campanha campanha--link">
-            {{ campanha_cartao(c) }}
+        <a href="{{ url_for('campanha', campanha_id=c.id) }}" class="cartao campanha campanha--link{% if participando and c.situacao != 'encerrada' %} campanha--participando{% endif %}">
+            {{ campanha_cartao(c, participando=participando, solicitado=c.id in pendentes) }}
             <img src="{{ url_for('static', filename='img/seta-direita.svg') }}" alt="" class="campanha-seta" width="15" height="26">
         </a>
     </li>
     {% endfor %}
 </ul>
+{% endmacro %}
+
+{% block conteudo %}
+<h1 class="titulo-pagina">Campanhas</h1>
+
+{% if minhas %}
+{# Sem Figma: atalho para as campanhas em que ele já foi aprovado, no topo da lista #}
+<section class="secao-campanhas" aria-labelledby="minhasTitulo">
+    <h2 class="titulo-secao" id="minhasTitulo">Minhas campanhas</h2>
+    {{ lista(minhas, participando=true) }}
+</section>
+<section class="secao-campanhas" aria-labelledby="abertasTitulo">
+    <h2 class="titulo-secao" id="abertasTitulo">Participe também</h2>
+    {% if campanhas %}{{ lista(campanhas) }}
+    {% else %}<p class="campanhas-vazio">Você já está em todas as campanhas abertas.</p>{% endif %}
+</section>
+{% elif campanhas %}
+{{ lista(campanhas) }}
+{% else %}
+<p class="campanhas-vazio">Nenhuma campanha aberta agora. Volte em breve!</p>
+{% endif %}
 {% endblock %}

@@ -12,6 +12,7 @@ let currentSortMode = 'recent_desc';
 let currentDateFrom = '';
 let currentDateTo = '';
 let pendingSortMode = 'recent_desc';
+let paginaEmbaixadores = 1;
 
 // ==================== ADMIN LOGIN ====================
 
@@ -119,7 +120,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (usersTableBody) {
         usersTableBody.addEventListener('click', function(e) {
             // Ignorar cliques em botões de ação (editar/excluir)
-            const actionBtn = e.target.closest('.action-btn');
+            const actionBtn = e.target.closest('.action-btn, a');  // o nome é link para a ficha
             if (actionBtn) {
                 return;
             }
@@ -132,6 +133,15 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     initEmbaixadoresFilterUI();
+
+    if (document.getElementById('usersTableBody')) {
+        const params = new URLSearchParams(location.search);
+        if (params.has('q') && searchInput) searchInput.value = params.get('q');
+        refreshFilteredTable();
+        if (params.has('embaixador')) openHistoryModal(params.get('embaixador'));
+        if (params.has('editar')) openEditModal(params.get('editar'));  // vindo da ficha do embaixador
+        if (['q', 'embaixador', 'editar'].some((p) => params.has(p))) history.replaceState(null, '', location.pathname);
+    }
 });
 
 // ==================== LOGIN FUNCTIONS ====================
@@ -201,37 +211,19 @@ function toggleSidebar() {
 
 function getSearchTerm() {
     const searchInput = document.getElementById('searchInput');
-    return (searchInput?.value || '').toLowerCase().trim();
+    return normalizarBusca(searchInput?.value || '').trim();
 }
 
 function userMatchesSearch(user, searchTerm) {
     if (!searchTerm) return true;
-    const name = (user.name || '').toLowerCase();
-    const cpf = (user.cpf || '').toLowerCase();
-    const coupon = (user.coupon || '').toLowerCase();
-    return name.includes(searchTerm) || cpf.includes(searchTerm) || coupon.includes(searchTerm);
-}
-
-/** Reaplica o texto da busca no header após reordenar ou recriar a tabela */
-function applyUsersTableSearch() {
-    const searchTerm = getSearchTerm();
-    const rows = document.querySelectorAll('#usersTableBody tr');
-
-    rows.forEach(row => {
-        const name = row.querySelector('.user-name')?.textContent.toLowerCase() || '';
-        const cpf = row.querySelector('.user-cpf')?.textContent.toLowerCase() || '';
-        const coupon = row.querySelector('.coupon-badge')?.textContent.toLowerCase() || '';
-
-        if (!searchTerm || name.includes(searchTerm) || cpf.includes(searchTerm) || coupon.includes(searchTerm)) {
-            row.style.display = '';
-        } else {
-            row.style.display = 'none';
-        }
-    });
+    if (normalizarBusca(`${user.name} ${user.cpf} ${user.coupon}`).includes(searchTerm)) return true;
+    const digitos = searchTerm.replace(/\D/g, '');  // CPF digitado sem pontos e traço
+    return digitos.length >= 3 && String(user.cpf || '').replace(/\D/g, '').includes(digitos);
 }
 
 function handleSearch(e) {
-    applyUsersTableSearch();
+    paginaEmbaixadores = 1;
+    refreshFilteredTable();
 }
 
 function sortEmbaixadores(users, mode) {
@@ -283,7 +275,13 @@ function applyCurrentSort(users) {
 }
 
 function refreshFilteredTable() {
-    updateUsersTable(applyCurrentSort(dashboardUsers.slice()));
+    const pagina = paginar(getFilteredUsers(), paginaEmbaixadores);
+    paginaEmbaixadores = pagina.pagina;
+    updateUsersTable(pagina.itens);
+    renderizarPaginacao(document.getElementById('paginacaoEmbaixadores'), pagina, (nova) => {
+        paginaEmbaixadores = nova;
+        refreshFilteredTable();
+    });
     syncFilterButtonState();
 }
 
@@ -418,6 +416,7 @@ async function applyEmbaixadoresFilter(e) {
             });
         }
 
+        paginaEmbaixadores = 1;
         refreshFilteredTable();
         closeFilterModal();
         showToast('Filtro aplicado com sucesso!', 'success');
@@ -445,6 +444,7 @@ function clearEmbaixadoresFilter() {
         user.sales_in_period = 0;
     });
     fillFilterFormFromState();
+    paginaEmbaixadores = 1;
     refreshFilteredTable();
     closeFilterModal();
     showToast('Filtros limpos!', 'success');
@@ -570,7 +570,11 @@ function updateUsersTable(users) {
 
     if (!users.length) {
         let emptyMessage = 'Nenhum embaixador encontrado.';
-        if (hasDateRangeFilter()) {
+        if (!dashboardUsers.length) {
+            emptyMessage = 'Nenhum embaixador cadastrado ainda.';
+        } else if (getSearchTerm()) {
+            emptyMessage = 'Nenhum embaixador encontrado para a busca.';
+        } else if (hasDateRangeFilter()) {
             emptyMessage = 'Nenhum embaixador com vendas no período selecionado.';
         } else if (currentSortMode === 'sales_semester_desc') {
             emptyMessage = 'Nenhum embaixador com vendas nos últimos 6 meses.';
@@ -587,7 +591,7 @@ function updateUsersTable(users) {
         const ts = Number(user.total_sales) || 0;
         const goal = Number(user.goal) > 0 ? Number(user.goal) : 0;
         const progressPct = goal > 0 ? (ts / goal) * 100 : 0;
-        const nameForOnclick = escapeJsSingleQuoted(user.name);
+        const nameForOnclick = escapeHtml(escapeJsSingleQuoted(user.name));
         let periodHint = '';
         if (hasDateRangeFilter()) {
             const fromLabel = formatFilterDateLabel(currentDateFrom);
@@ -609,15 +613,15 @@ function updateUsersTable(users) {
         <tr data-user-id="${user.id}">
             <td>
                 <div class="user-info">
-                    <div class="user-avatar">${(user.name || '').charAt(0).toUpperCase()}</div>
+                    <div class="user-avatar">${escapeHtml((user.name || '').charAt(0).toUpperCase())}</div>
                     <div class="user-details">
-                        <span class="user-name">${user.name}</span>
-                        <span class="user-cpf">${user.cpf}</span>
+                        <a class="user-name" href="/admin/embaixadores/${user.id}" title="Ver ficha">${escapeHtml(user.name)}</a>
+                        <span class="user-cpf">${escapeHtml(user.cpf)}</span>
                     </div>
                 </div>
             </td>
             <td>
-                <span class="coupon-badge">${user.coupon}</span>
+                <span class="coupon-badge">${escapeHtml(user.coupon)}</span>
             </td>
             <td>
                 <div class="sales-cell">
@@ -658,8 +662,6 @@ function updateUsersTable(users) {
         </tr>
     `;
     }).join('');
-
-    applyUsersTableSearch();
 }
 
 function updateStats(users) {
@@ -1015,6 +1017,7 @@ async function handleCreateSubmit(e) {
     const name = document.getElementById('createName').value.trim();
     let cpf = document.getElementById('createCpf').value.trim();
     const password = document.getElementById('createPassword').value;
+    const campanhaId = document.getElementById('createCampanha')?.value || null;
     
     if (!name || !cpf || !password) {
         showToast('Todos os campos são obrigatórios!', 'error');
@@ -1058,7 +1061,8 @@ async function handleCreateSubmit(e) {
             body: JSON.stringify({
                 name: name,
                 cpf: cpf,
-                password: password
+                password: password,
+                campanha_id: campanhaId
             })
         });
         
@@ -1568,6 +1572,59 @@ async function deleteUser() {
 }
 
 // ==================== UTILITY FUNCTIONS ====================
+
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** Minúsculas e sem acento, para a busca casar "clinico" com "Clínico" */
+function normalizarBusca(texto) {
+    return String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+// ---------- Paginação (tabelas de embaixadores e de campanhas) ----------
+const ITENS_POR_PAGINA = 10;
+
+/** Recorta a lista na página pedida, já corrigida para o intervalo válido */
+function paginar(lista, pagina) {
+    const totalPaginas = Math.max(1, Math.ceil(lista.length / ITENS_POR_PAGINA));
+    const atual = Math.min(Math.max(1, pagina || 1), totalPaginas);
+    const inicio = (atual - 1) * ITENS_POR_PAGINA;
+    return { itens: lista.slice(inicio, inicio + ITENS_POR_PAGINA), pagina: atual, totalPaginas, total: lista.length, inicio };
+}
+
+/** Números visíveis: primeira, última, a atual e vizinhas; '…' no lugar dos saltos */
+function paginasVisiveis(atual, total) {
+    const numeros = [...new Set([1, atual - 1, atual, atual + 1, total])]
+        .filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
+    return numeros.flatMap((n, i) => (i && n - numeros[i - 1] > 1 ? ['…', n] : [n]));
+}
+
+function renderizarPaginacao(nav, pag, aoMudar) {
+    if (!nav) return;
+    nav.hidden = pag.total === 0;
+    if (!pag.total) return;
+    const fim = pag.inicio + pag.itens.length;
+    const seta = (d) => `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${d}"/></svg>`;
+    const botoes = pag.totalPaginas < 2 ? '' : `
+        <div class="paginacao-botoes">
+            <button type="button" class="paginacao-btn" data-pagina="${pag.pagina - 1}" ${pag.pagina === 1 ? 'disabled' : ''} aria-label="Página anterior">${seta('M15 19l-7-7 7-7')}</button>
+            ${paginasVisiveis(pag.pagina, pag.totalPaginas).map((n) => n === '…'
+                ? '<span class="paginacao-reticencias" aria-hidden="true">…</span>'
+                : `<button type="button" class="paginacao-btn" data-pagina="${n}" ${n === pag.pagina ? 'aria-current="page"' : ''} aria-label="Página ${n}">${n}</button>`).join('')}
+            <button type="button" class="paginacao-btn" data-pagina="${pag.pagina + 1}" ${pag.pagina === pag.totalPaginas ? 'disabled' : ''} aria-label="Próxima página">${seta('M9 5l7 7-7 7')}</button>
+        </div>`;
+    nav.innerHTML = `<p class="paginacao-resumo">Mostrando <strong>${pag.inicio + 1}–${fim}</strong> de <strong>${pag.total}</strong></p>${botoes}`;
+    nav.onclick = (e) => {
+        const botao = e.target.closest('[data-pagina]');
+        if (!botao || botao.disabled || botao.hasAttribute('aria-current')) return;
+        aoMudar(Number(botao.dataset.pagina));
+        const secao = nav.closest('.table-section');
+        if (secao && secao.getBoundingClientRect().top < 0) secao.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        const foco = nav.querySelector('[aria-current="page"]');  // o botão clicado foi recriado
+        if (foco) foco.focus({ preventScroll: true });
+    };
+}
 
 function formatCurrency(value) {
     return value.toLocaleString('pt-BR', {

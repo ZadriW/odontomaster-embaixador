@@ -99,7 +99,45 @@ ul { list-style: none; }
 .nav-topo { display: none; } /* desktop */
 @keyframes menu-abre { from { opacity: 0; transform: scale(0.96); } }
 
-/* Saudação e cupom */
+/* Perfil: foto + "Nome Sobrenome" (pages/_perfil.html). Grande na saudação de Métricas; chip na barra das demais */
+.perfil { display: flex; align-items: center; gap: 12px; }
+.perfil-foto {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+    border: 2px solid var(--branco);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--branco) 18%, var(--azul)); /* fundo das iniciais, quando não há foto */
+    font-size: var(--fs-rotulo);
+    font-weight: 600;
+    letter-spacing: 0;
+}
+.perfil-foto img { width: 100%; height: 100%; object-fit: cover; }
+.perfil-nome { min-width: 0; font-size: var(--fs-destaque); line-height: 1.2; overflow-wrap: anywhere; }
+.perfil-nome strong { font-weight: 700; }
+
+.perfil--grande { gap: 16px; margin-top: 21.95px; }
+.perfil--grande .perfil-foto { width: 72px; height: 72px; border-width: 3px; font-size: var(--fs-cartao); }
+.perfil--grande .perfil-nome { display: flex; flex-direction: column; font-size: var(--fs-titulo); line-height: 1.05; text-wrap: balance; }
+.perfil-ola { font-size: var(--fs-cartao); font-weight: 400; }
+.perfil--grande + .cupom-rotulo { margin-top: 12px; }
+
+/* Chip na barra: à esquerda do ☰ (celular) ou do Sair (desktop) */
+.topo-barra .perfil { gap: 8px; min-width: 0; margin: 0 6px 0 auto; align-self: center; }
+.topo-barra .perfil-foto { width: 32px; height: 32px; border-width: 1.5px; font-size: var(--fs-rotulo); }
+.topo-barra .perfil-nome {
+    max-width: 9em;
+    overflow: hidden;
+    font-size: var(--fs-corpo);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.nav-sair { display: none; } /* no celular o Sair fica no ☰ */
+
+/* Saudação sem foto (Recadastro) */
 .saudacao {
     margin-top: 21.95px;
     font-size: var(--fs-display);
@@ -169,24 +207,48 @@ ul { list-style: none; }
 /* Métricas: top 3 */
 .ranking-section { margin-top: 17.66px; }
 .ranking-list { display: flex; flex-direction: column; gap: 4.33px; }
+/* Top 3 em ouro, prata e bronze: o metal fica só no aro e na medalha; fundo e nome seguem o Figma */
 .ranking-item {
+    --metal: var(--metal-ouro);
+    --medalha: url(../img/medalha-1.svg);
+    position: relative;
     display: flex;
     align-items: center;
     gap: 16.67px;
     height: 42.67px;
-    padding: 0 23.67px;
+    padding: 0 22.17px;
+    overflow: hidden; /* recorta o brilho do 1º na pílula */
+    border: 1.5px solid transparent;
     border-radius: var(--raio-pilula);
-    background: var(--cartao);
-    box-shadow: var(--sombra-cartao);
-}
-.ranking-item:first-child { /* borda em degradê, medida na exportação do Figma */
-    padding-left: 22.67px;
-    border: 1px solid transparent;
     background:
         linear-gradient(var(--cartao), var(--cartao)) padding-box,
-        linear-gradient(90deg, var(--azul) 26%, var(--azul-200) 72%, color-mix(in srgb, var(--azul) 50%, var(--azul-200))) border-box;
+        var(--metal) border-box;
+    box-shadow: var(--sombra-cartao);
 }
-.position-badge { width: 22.33px; height: 27.05px; }
+.ranking-item:nth-child(2) { --metal: var(--metal-prata); --medalha: url(../img/medalha-2.svg); }
+.ranking-item:nth-child(3) { --metal: var(--metal-bronze); --medalha: url(../img/medalha-3.svg); }
+/* O desenho da medalha do Figma vira máscara; o metal é a tinta */
+.position-badge {
+    display: block; /* era <img>; agora é <span> pintado */
+    flex: none;
+    width: 22.33px;
+    height: 27.05px;
+    background: var(--metal);
+    -webkit-mask: var(--medalha) center / contain no-repeat;
+    mask: var(--medalha) center / contain no-repeat;
+}
+/* 1º lugar: um reflexo atravessa a pílula uma vez, quando o ranking aparece */
+.ranking-item:first-child { border-width: 2px; padding-left: 21.67px; }
+.ranking-item:first-child::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--ouro-claro) 70%, transparent) 50%, transparent 65%);
+    transform: translateX(-100%);
+    animation: reflexo-ouro 900ms cubic-bezier(0.25, 0.1, 0.25, 1) 400ms 1 both;
+    pointer-events: none;
+}
+@keyframes reflexo-ouro { to { transform: translateX(100%); } }
 .ranking-name { min-width: 0; }
 .ranking-name span {
     display: block;
@@ -255,6 +317,30 @@ ul { list-style: none; }
 }
 .botao:active { transform: scale(0.97); }
 .botao-largo { height: 47.67px; margin-top: 8.5px; font-size: var(--fs-destaque); }
+/* Estado "Solicitação enviada" (Figma 67:27): parece o botão, mas é só aviso; :hover vence o hover do desktop */
+.botao.botao--enviado, .botao.botao--enviado:hover { gap: 5.67px; background: var(--azul-noite); cursor: default; transform: none; }
+.botao--enviado img { flex: none; }
+.botao.botao--recusado, .botao.botao--recusado:hover { background: var(--cinza); cursor: default; transform: none; } /* branco sobre --cinza: 5.9:1 */
+/* "Enviar vídeo para o time" (Figma 72:219): ícone de 19px, 5px até o texto */
+.botao-video { gap: 5px; }
+.botao-video img { flex: none; }
+.link-acao--video { margin-top: 16px; color: var(--azul); }
+.aviso-campanha { margin-top: 14px; color: var(--cinza); font-size: var(--fs-rotulo); font-weight: 500; text-align: center; }
+/* "Obrigada por participar!" (Figma 72:283): 101.84 ÷ 3 = 34px, entrelinha 1.06; o cartão vem 14.33px abaixo */
+.titulo-obrigada {
+    margin: 0 0 0 3px;
+    color: var(--azul);
+    font-size: var(--fs-titulo);
+    font-weight: 700;
+    line-height: 1.06;
+}
+.campanha--obrigada { margin-top: 14.33px; }
+/* "Campanha encerrada!" (Figma 94:20, ÷3): título 49.67px mais baixo que no 72:229 e centralizado;
+   check de 171px a 36.33px do título; texto a 45.33px do check. O check é #A7A7A7 a 50% no Figma */
+.campanha-encerrada { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.campanha-encerrada .titulo-obrigada { margin: 49.67px 0 0; }
+.campanha-encerrada-check { width: 171px; height: auto; margin-top: 36.33px; opacity: 0.5; }
+.campanha-encerrada-texto { margin-top: 45.33px; font-size: var(--fs-cartao); font-weight: 700; }
 .link-acao {
     display: block;
     margin: 3px auto 0;
@@ -264,6 +350,10 @@ ul { list-style: none; }
 
 /* Campanhas */
 .lista-campanhas { display: flex; flex-direction: column; gap: 7.33px; margin-top: 11.75px; }
+.campanhas-vazio { padding: 24px 0; color: var(--cinza); font-size: var(--fs-corpo); text-align: center; }
+/* "Minhas campanhas" / "Participe também" (sem Figma: mesma família dos títulos de cartão) */
+.titulo-secao { margin: 16px 0 0 3px; font-size: var(--fs-destaque); font-weight: 700; }
+.titulo-secao + .lista-campanhas { margin-top: 8px; }
 .campanha {
     display: flex;
     align-items: center;
@@ -298,7 +388,16 @@ ul { list-style: none; }
     white-space: nowrap;
 }
 .chip--cheio { background: var(--azul); color: var(--branco); }
-.chip--contorno { margin-top: 3px; border: 0.67px solid var(--azul); color: var(--azul); }
+.chip--contorno { border: 0.67px solid var(--azul); color: var(--azul); }
+/* Prazo + "Você está participando": quebra de linha no celular estreito (o badge tem 14px de texto, não os 8.4 do Figma) */
+.campanha-prazo { display: flex; flex-wrap: wrap; gap: 3px 2.67px; margin-top: 3px; }
+/* Texto escuro: branco sobre o --verde do Figma ficaria 2.1:1 */
+.chip--participando { background: var(--verde); color: var(--marinho); }
+/* "Solicitado" (Figma 94:187): mesmo motivo, branco sobre --lilas-chip seria 2.2:1; o ícone escurece junto */
+.chip--solicitado { background: var(--lilas-chip); color: var(--marinho); }
+.chip--solicitado img { flex: none; filter: brightness(0); }
+.chip--encerrada { background: var(--cinza-claro); color: var(--tinta); }
+.campanha--participando { background: var(--verde-cartao); }
 .chip-presente { width: 13px; height: auto; transform: rotate(-4.43deg); }
 .chip-pessoa { width: 10.75px; height: auto; }
 .campanha-seta { flex: none; width: 15.33px; height: 26px; }
@@ -320,6 +419,9 @@ ul { list-style: none; }
     font-size: var(--fs-destaque);
     font-weight: 600;
 }
+/* Logo circular da rede (Figma: 138px a 16px da borda do badge de 173px → ÷3); texto continua a 64.33px */
+.tarefa--instagram { gap: 13px; padding-left: 5.33px; }
+.tarefa--instagram img { flex: none; width: 46px; height: 46px; }
 
 /* ---------- Acesso ---------- */
 .tela-acesso {
@@ -332,6 +434,164 @@ ul { list-style: none; }
 .botao-acesso { height: 63.19px; font-size: var(--fs-botao); }
 .logo-acesso + .botao-acesso { margin-top: 73.48px; }
 .botao-acesso + .botao-acesso { margin-top: 9.66px; }
+/* Logo da Odonto Master (Figma 97:286): 310.69 ÷ 3 de largura, 87.5px abaixo do último botão */
+.logo-odonto { width: 103.56px; height: auto; margin-top: 87.5px; }
+
+/* ---------- Cadastro de novo embaixador (Figma 51:80) e cadastro concluído (55:23) ---------- */
+.pagina-cadastro .tela { padding-bottom: 40px; }
+.topo--cadastro { min-height: 123.33px; padding-top: 37.67px; }
+
+.form-cadastro {
+    display: grid;
+    grid-template-columns: 148fr 163.33fr; /* 444 | 490 no Figma */
+    column-gap: 7.33px;
+    padding-top: 5.33px;
+}
+.campo { display: flex; flex-direction: column; min-width: 0; margin-bottom: 9px; }
+.campo > label { margin-bottom: auto; }
+.campo--largo { grid-column: 1 / -1; }
+.campo > label {
+    display: block;
+    padding-left: 9.33px;
+    font-size: var(--fs-rotulo);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.campo-dica { display: inline-block; font-weight: 400; text-decoration: none; } /* inline-block: o sublinhado do rótulo não passa para a dica */
+.campo input:not([type="checkbox"]) {
+    display: block;
+    width: 100%;
+    height: 42.67px;
+    margin-top: 5.67px;
+    padding: 0 16px;
+    /* o Figma não tem borda; esta dá ao campo o contraste de 3:1 que um controle precisa */
+    border: 1.5px solid color-mix(in srgb, var(--cinza) 75%, var(--lilas));
+    border-radius: var(--raio-cartao);
+    background: var(--cartao);
+    box-shadow: var(--sombra-cartao);
+    font: inherit;
+    font-size: var(--fs-corpo);
+    color: var(--tinta);
+}
+.campo input::placeholder { color: var(--cinza); opacity: 1; }
+.campo input[aria-invalid="true"] { border: 2px solid var(--erro-texto); }
+.campo-erro {
+    margin-top: 4px;
+    padding-left: 9.33px;
+    color: var(--erro-texto);
+    font-size: var(--fs-rotulo);
+    font-weight: 500;
+    line-height: 1.35;
+}
+.campo-erro:empty, .campo-ajuda:empty { display: none; }
+.campo-ajuda { margin-top: 4px; padding-left: 9.33px; color: var(--cinza); font-size: var(--fs-rotulo); line-height: 1.35; }
+
+.cartao-regulamento { grid-column: 1 / -1; margin: 6.67px 0 7.67px; }
+
+.campo > .aceite {
+    display: flex;
+    align-items: center;
+    gap: 9.33px;
+    min-height: 44px;
+    padding-left: 9.33px;
+    font-size: var(--fs-rotulo);
+    font-weight: 500;
+    cursor: pointer;
+}
+.aceite span { text-decoration: underline; text-underline-offset: 2px; }
+.aceite input {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--cinza);
+    border-radius: 4px;
+    background: var(--cinza-claro);
+    appearance: none;
+    cursor: pointer;
+    transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+.aceite input::before {
+    content: '';
+    width: 6px;
+    height: 11px;
+    margin-top: -2px;
+    border: solid var(--branco);
+    border-width: 0 2.5px 2.5px 0;
+    transform: rotate(45deg) scale(0);
+    transition: transform 160ms ease-out;
+}
+.aceite input:checked { border-color: var(--azul); background: var(--azul); }
+.aceite input:checked::before { transform: rotate(45deg) scale(1); }
+.aceite input[aria-invalid="true"] { border-color: var(--erro-texto); }
+
+.form-cadastro .botao-largo { margin-top: 5.67px; }
+.botao:disabled { opacity: 0.7; cursor: progress; transform: none; }
+
+.concluido-rotulo { margin: 45px 0 0 5.33px; color: var(--azul); font-size: var(--fs-cartao); font-weight: 600; }
+.concluido-titulo { margin-top: 4px; }
+.concluido-icone { display: block; width: 146px; height: 146px; margin: 16px auto 0; color: var(--azul); }
+.concluido-icone :not(:first-child) { stroke: var(--branco); }
+.concluido-texto { margin-top: 30px; padding: 24px 25.33px; font-weight: 500; text-wrap: pretty; }
+.botao-foto { gap: 6.33px; margin-top: 15.67px; }
+.botao-foto svg { flex: none; }
+.concluido-ajuda { margin-top: 8px; color: var(--cinza); font-size: var(--fs-rotulo); text-align: center; }
+
+.foto-anexada {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: fit-content;
+    margin: 16px auto 0;
+    padding: 6px 20px 6px 6px;
+    border-radius: var(--raio-pilula);
+    background: var(--cartao);
+    box-shadow: var(--sombra-cartao);
+    transition: transform 160ms ease-out, background-color 160ms ease-out;
+}
+.foto-anexada[hidden] { display: none; }
+.foto-anexada:active { transform: scale(0.97); }
+.foto-anexada img {
+    width: 56px;
+    height: 56px;
+    border: 2.5px solid var(--azul);
+    border-radius: 50%;
+    object-fit: cover;
+}
+.foto-anexada > span { display: flex; flex-direction: column; line-height: 1.3; text-align: left; }
+.foto-anexada strong { font-size: var(--fs-corpo); font-weight: 600; }
+.foto-anexada-dica { color: var(--cinza); font-size: var(--fs-rotulo); }
+
+dialog.janela { /* dialog.: vence o margin: 0 de .conteudo > * no desktop */
+    width: min(420px, calc(100% - 40px));
+    max-height: calc(100dvh - 40px);
+    margin: auto;
+    padding: 16px;
+    border: 0;
+    border-radius: var(--raio-cartao);
+    background: var(--branco);
+    color: var(--tinta);
+    box-shadow: var(--sombra-flutuante);
+}
+.janela::backdrop { background: color-mix(in srgb, var(--marinho) 72%, transparent); }
+.janela[open] { animation: janela-entra 200ms ease-out; }
+.foto-janela img {
+    width: 100%;
+    max-height: calc(100dvh - 160px);
+    border-radius: calc(var(--raio-cartao) - 8px);
+    object-fit: contain;
+    background: var(--lilas);
+}
+.janela .botao-largo { margin-top: 12px; }
+@keyframes janela-entra { from { opacity: 0; transform: scale(0.96); } }
+dialog.janela-texto { padding: 24px 20px 14px; text-align: center; }
+.janela-texto h2 { font-size: var(--fs-cartao); font-weight: 700; line-height: 1.2; }
+.janela-texto p { margin-top: 8px; font-size: var(--fs-corpo); line-height: 1.45; }
+.janela-texto .botao-largo { margin-top: 20px; }
+.janela-texto .link-acao { margin-top: 14px; padding: 4px 8px; }
+.janela-erro { color: var(--erro-texto); font-weight: 500; }
 
 /* ---------- Menu inferior ---------- */
 .nav-inferior {
@@ -418,7 +678,7 @@ ul { list-style: none; }
     .topo-barra { align-items: center; padding: 0; }
     .logo-topo { width: 112px; }
     .nav-topo { display: flex; flex: 1; align-items: center; gap: 8px; margin-left: 48px; }
-    .nav-topo a {
+    .nav-topo a, .nav-sair {
         display: flex;
         align-items: center;
         height: 44px;
@@ -428,12 +688,20 @@ ul { list-style: none; }
         font-weight: 600;
         transition: background-color 160ms ease-out, transform 160ms ease-out;
     }
-    .nav-topo a:active { transform: scale(0.97); }
+    .nav-topo a:active, .nav-sair:active { transform: scale(0.97); }
     .nav-topo a.ativo { background: var(--branco); color: var(--azul); }
-    .nav-topo .nav-sair { margin-left: auto; font-weight: 500; }
+    .nav-sair { font-weight: 500; }
 
+    .topo-barra .perfil { gap: 10px; margin: 0 8px 0 0; }
+    .topo-barra .perfil-foto { width: 40px; height: 40px; border-width: 2px; }
+    .topo-barra .perfil-nome { max-width: 14em; font-size: var(--fs-nav); }
     .saudacao { margin-top: 40px; font-size: var(--fs-display-desk); line-height: 1.15; }
     .topo--saudacao .saudacao { margin-top: 32px; }
+    .perfil--grande { gap: 24px; margin-top: 40px; }
+    .perfil--grande .perfil-foto { width: 112px; height: 112px; border-width: 4px; font-size: var(--fs-titulo); }
+    .perfil--grande .perfil-nome { font-size: var(--fs-display-desk); line-height: 1.1; }
+    .perfil-ola { font-size: var(--fs-titulo); }
+    .perfil--grande + .cupom-rotulo { margin-top: 20px; }
     .cupom-rotulo { margin-top: 8px; font-size: var(--fs-cartao); }
     .cupom { gap: 8px; margin-top: 2px; font-size: var(--fs-cartao); }
     .cupom-icone { width: 20px; height: 20px; }
@@ -467,8 +735,8 @@ ul { list-style: none; }
         font-weight: 700;
     }
     .ranking-list { gap: 12px; }
-    .ranking-item { height: 72px; gap: 20px; padding: 0 28px; }
-    .ranking-item:first-child { padding-left: 27px; }
+    .ranking-item { height: 72px; gap: 20px; padding: 0 26.5px; border-width: 2px; }
+    .ranking-item:first-child { padding-left: 26px; border-width: 2.5px; }
     .position-badge { width: 30px; height: 36px; }
     .ranking-name span { font-size: var(--fs-cartao); }
 
@@ -510,7 +778,11 @@ ul { list-style: none; }
     .campanha-titulo { font-size: var(--fs-cartao); line-height: 1.3; }
     .campanha-resumo { margin-top: 2px; }   /* no celular as margens negativas vêm do Figma; aqui o texto respira */
     .campanha-chips { margin-top: 10px; }
-    .chip--contorno { margin-top: 6px; }
+    .campanha-prazo { margin-top: 6px; }
+    .titulo-secao { margin-top: 40px; font-size: var(--fs-cartao); }
+    .titulo-secao + .lista-campanhas { margin-top: 16px; }
+    .titulo-obrigada { font-size: var(--fs-titulo-desk); }
+    .campanha--obrigada { margin-top: 24px; }
     .campanha-seta { margin-left: 8px; }
 
     /* Detalhe: cartão, tarefa e ação | sobre a campanha */
@@ -537,23 +809,46 @@ ul { list-style: none; }
     }
     .pagina-detalhe .conteudo > * { grid-column: 1; }
     .pagina-detalhe .cartao-texto--sobre { grid-column: 2; grid-row: 1 / span 3; }
+    .pagina-detalhe .campanha-encerrada { grid-column: 1 / -1; } /* sem o "Sobre": ocupa a largura toda, centralizado */
     .tarefa { height: 64px; padding-left: 40px; }
+    .tarefa--instagram { gap: 14px; padding-left: 6px; } /* logo cresce na mesma proporção do badge (64 ÷ 57.67) */
+    .tarefa--instagram img { width: 51px; height: 51px; }
+
+    /* Cadastro: formulário numa coluna central, campos em duas colunas iguais */
+    .topo--cadastro { min-height: 0; padding-bottom: 28px; }
+    .pagina-cadastro .conteudo { max-width: calc(720px + 80px); margin-inline: auto; padding: 48px 40px 0; }
+    .form-cadastro { grid-template-columns: 1fr 1fr; column-gap: 20px; padding-top: 0; }
+    .form-cadastro .campo { margin-bottom: 16px; }
+    .campo input:not([type="checkbox"]) { height: 52px; }
+    .form-cadastro .cartao-regulamento { margin: 8px 0 8px; }
+    .form-cadastro .botao-largo { margin-top: 8px; }
+    .pagina-cadastro .conteudo > .concluido-rotulo { margin-top: 0; }
+    .pagina-cadastro .conteudo > .concluido-titulo { margin-top: 8px; }
+    .pagina-cadastro .conteudo > .concluido-icone { margin: 32px auto 0; }
+    .pagina-cadastro .conteudo > .concluido-texto { margin-top: 32px; padding: 32px 40px; }
+    .pagina-cadastro .conteudo > .botao-foto { margin-top: 20px; }
+    .pagina-cadastro .conteudo > .concluido-ajuda { margin-top: 10px; }
+    .pagina-cadastro .conteudo > .foto-anexada { margin: 20px auto 0; }
 
     /* Acesso: continua uma coluna só, um degrau maior */
-    .tela-acesso { max-width: 508px; padding-top: max(96px, calc((100dvh - 420px) / 2)); }
+    .tela-acesso { max-width: 508px; padding-top: max(96px, calc((100dvh - 533px) / 2)); } /* 420 + logo da Odonto Master */
     .logo-acesso img { width: 280px; }
     .logo-acesso + .botao-acesso { margin-top: 64px; }
     .botao-acesso + .botao-acesso { margin-top: 12px; }
+    .logo-odonto { width: 146px; margin-top: 72px; } /* mesma escala do logo de cima (280 ÷ 198.53) */
 }
 
 /* Hover só onde existe mouse */
 @media (hover: hover) and (pointer: fine) {
     .botao:hover { background: color-mix(in srgb, var(--azul) 85%, var(--marinho)); }
     .campanha--link:hover { background: color-mix(in srgb, var(--cartao) 92%, var(--azul)); }
+    .campanha--participando.campanha--link:hover { background: color-mix(in srgb, var(--verde-cartao) 90%, var(--azul)); }
     .menu-painel a:hover { background: var(--lilas); }
     .cupom:hover #couponCode { text-decoration-thickness: 2.5px; }
     .ler-mais:hover, .link-acao:hover { text-decoration: underline; text-decoration-thickness: 2px; }
-    .nav-topo a:not(.ativo):hover { background: color-mix(in srgb, var(--branco) 16%, transparent); }
+    .nav-topo a:not(.ativo):hover, .nav-sair:hover { background: color-mix(in srgb, var(--branco) 16%, transparent); }
+    .foto-anexada:hover { background: color-mix(in srgb, var(--cartao) 92%, var(--azul)); }
+    .aceite:hover input:not(:checked) { border-color: var(--tinta); }
     .voltar:hover .voltar-texto { text-decoration: underline; text-underline-offset: 3px; }
 }
 

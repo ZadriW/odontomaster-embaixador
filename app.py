@@ -1,11 +1,15 @@
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session, send_from_directory, abort
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
 from functools import wraps
 import os
-from datetime import datetime, timedelta, timezone
+import re
+import unicodedata
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import func
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 app = Flask(__name__, 
             template_folder='pages',
@@ -94,7 +98,20 @@ class User(db.Model):
     total_sales = db.Column(db.Float, default=0.0)
     total_lists = db.Column(db.Integer, default=0)
     goal = db.Column(db.Float, default=50000.0)
-    
+    foto = db.Column(db.String(100), nullable=True)  # arquivo em database/fotos/, herdado do pedido de cadastro
+    # Contato e dados pessoais: vêm do pedido de cadastro ao liberar o acesso; o admin edita na ficha.
+    # Opcionais porque quem foi criado direto pelo admin não tem pedido.
+    # A coluna NÃO pode se chamar "email": migrate_email_to_cpf trata user com email como banco antigo
+    # e recria a tabela só com as colunas originais, apagando foto e contato a cada inicialização.
+    email = db.Column('email_contato', db.String(120), nullable=True)
+    telefone = db.Column(db.String(20), nullable=True)    # só dígitos, com DDD
+    endereco = db.Column(db.String(200), nullable=True)
+    cep = db.Column(db.String(9), nullable=True)          # 00000-000
+    bairro = db.Column(db.String(100), nullable=True)
+    nascimento = db.Column(db.Date, nullable=True)
+    faculdade = db.Column(db.String(150), nullable=True)
+    instagram = db.Column(db.String(30), nullable=True)   # sem o @
+
     def to_dict(self):
         return {
             'id': self.id,
@@ -105,6 +122,76 @@ class User(db.Model):
             'totalLists': self.total_lists,
             'goal': self.goal
         }
+
+# Pedido de cadastro de um novo embaixador (tela "Quero ser Embaixador").
+# Fica pendente até a Odonto Master liberar o acesso; não cria User sozinho.
+class Cadastro(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(100), nullable=False)
+    endereco = db.Column(db.String(200), nullable=False)
+    cep = db.Column(db.String(9), nullable=False)          # 00000-000
+    bairro = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(120), nullable=False)
+    cpf = db.Column(db.String(14), unique=True, nullable=False)  # 000.000.000-00
+    telefone = db.Column(db.String(20), nullable=False)    # só dígitos, com DDD
+    nascimento = db.Column(db.Date, nullable=False)
+    faculdade = db.Column(db.String(150), nullable=False)
+    instagram = db.Column(db.String(30), nullable=True)    # sem o @
+    foto = db.Column(db.String(100), nullable=True)        # arquivo em database/fotos/
+    status = db.Column(db.String(20), nullable=False, default='pendente')
+    termos_aceitos_em = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+
+def hoje_brasil():
+    # Brasília não tem horário de verão desde 2019; sem isso, num servidor em UTC a campanha virava às 21h
+    return datetime.now(timezone(timedelta(hours=-3))).date()
+
+# Campanha criada pelo admin. A situação vem das datas: ainda não começou → 'pendente',
+# entre início e fim → 'ativa' (aparece para os embaixadores), fim já passou → 'encerrada'.
+class Campanha(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    titulo = db.Column(db.String(80), nullable=False)
+    resumo = db.Column(db.String(120), nullable=False)
+    premio = db.Column(db.String(60), nullable=False)
+    tarefa = db.Column(db.String(60), nullable=False)
+    rede = db.Column(db.String(20), nullable=True)   # onde a tarefa é postada; 'instagram' mostra o logo no badge
+    descricao = db.Column(db.Text, nullable=False)
+    inicio = db.Column(db.Date, nullable=False)
+    fim = db.Column(db.Date, nullable=False)          # último dia da campanha
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+
+    @property
+    def situacao(self):
+        hoje = hoje_brasil()
+        if self.inicio > hoje:
+            return 'pendente'
+        return 'encerrada' if self.fim < hoje else 'ativa'
+
+    @property
+    def prazo(self):
+        return self.fim.strftime('%d/%m')
+
+    @property
+    def participantes(self):  # o chip de pessoa no cartão: só quem o admin aprovou
+        return sum(1 for i in self.inscricoes if i.status == 'aprovado')
+
+# Pedido do embaixador para entrar numa campanha ("Quero participar!").
+# Fica 'pendente' até o admin aprovar ou recusar na seção Campanhas do painel.
+INSCRICAO_STATUS = ('pendente', 'aprovado', 'recusado')
+
+class InscricaoCampanha(db.Model):
+    __table_args__ = (db.UniqueConstraint('user_id', 'campanha_id'),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    campanha_id = db.Column(db.Integer, db.ForeignKey('campanha.id'), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='pendente')
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+    video = db.Column(db.String(100), nullable=True)   # arquivo em database/videos/ ("Enviar vídeo para o time")
+    video_enviado_em = db.Column(db.DateTime, nullable=True)
+
+    # Excluir o embaixador ou a campanha apaga também as inscrições
+    user = db.relationship('User', backref=db.backref('inscricoes', cascade='all, delete-orphan'))
+    campanha = db.relationship('Campanha', backref=db.backref('inscricoes', cascade='all, delete-orphan'))
 
 # Modelo de Administrador
 class Admin(db.Model):
@@ -201,6 +288,44 @@ def get_current_user():
     if user_id:
         return User.query.get(user_id)
     return None
+
+# Foto + "Nome Sobrenome" na faixa azul do app logado (pages/_perfil.html)
+@app.context_processor
+def inject_embaixador():
+    return {'embaixador': get_current_user() if session.get('user_id') else None}
+
+@app.template_filter('nome_curto')
+def nome_curto(nome):
+    """'Maria da Silva Souza' → 'Maria Souza': primeiro e último nome."""
+    partes = (nome or '').split()
+    return ' '.join(partes[:1] + partes[1:][-1:])
+
+@app.template_filter('iniciais')
+def iniciais(nome):
+    return ''.join(p[0] for p in nome_curto(nome).split()).upper()
+
+@app.template_filter('moeda')
+def moeda(valor):
+    return f'{valor or 0:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+@app.template_filter('telefone')
+def formatar_telefone(digitos):
+    """'11987654321' → '(11) 98765-4321'; fixo com 10 dígitos → '(11) 3456-7890'."""
+    return f'({digitos[:2]}) {digitos[2:-4]}-{digitos[-4:]}' if digitos else ''
+
+@app.template_filter('idade')
+def idade(nascimento):
+    hoje = hoje_brasil()
+    return hoje.year - nascimento.year - ((hoje.month, hoje.day) < (nascimento.month, nascimento.day))
+
+@app.template_filter('data_hora')
+def data_hora(momento):
+    """Horários são gravados em UTC; Brasília é UTC-3 o ano todo (ver hoje_brasil)."""
+    return (momento - timedelta(hours=3)).strftime('%d/%m/%Y às %H:%M') if momento else ''
+
+@app.template_global()
+def pedidos_aguardando():  # selo no item Embaixadores do menu do admin
+    return Cadastro.query.filter_by(status='pendente').count()
 
 def get_current_admin():
     """Retorna o admin atualmente logado ou None"""
@@ -366,7 +491,7 @@ def home():
         return redirect(url_for('admin_dashboard'))
     if user:
         return redirect(url_for('dashboard'))
-    return redirect(url_for('login'))
+    return redirect(url_for('acesso'))  # visitante escolhe: "Já sou" ou "Quero ser" Embaixador
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -455,21 +580,174 @@ def api_ranking_top3():
 
 # ==================== TELAS DA REPAGINADA (conteúdo de demonstração) ====================
 
-# shortcut: textos e campanhas fixos de demonstração; trocar por tabelas editáveis no admin
-# quando a Odonto Master definir o recadastro e as campanhas.
+# shortcut: texto fixo de demonstração no recadastro; trocar por conteúdo editável no admin
+# quando a Odonto Master definir o regulamento.
 TEXTO_DEMO = ('Texto de demonstração. O conteúdo oficial será enviado pela Odonto Master. '
               'Aqui entram as regras de participação, os critérios de pontuação, os prazos do semestre, '
               'como as vendas com o seu cupom são contabilizadas e como os prêmios são entregues '
               'aos embaixadores que atingirem a meta.')
-CAMPANHAS_DEMO = [
-    {'id': i, 'titulo': 'Campanha daily', 'resumo': 'Grave sua rotina na faculdade', 'premio': 'Kit Clínico',
-     'participantes': 5, 'prazo': '20/10', 'tarefa': '1 Reels em colab', 'descricao': TEXTO_DEMO}
-    for i in (1, 2, 3)
-]
+# Semeadas uma única vez, quando a tabela campanha nasce: mantém os ids 1–3 das inscrições
+# feitas antes dela. O admin edita ou exclui como qualquer outra.
+CAMPANHA_DEMO = {'titulo': 'Campanha daily', 'resumo': 'Grave sua rotina na faculdade', 'premio': 'Kit Clínico',
+                 'tarefa': '1 Reels em colab', 'descricao': TEXTO_DEMO, 'rede': 'instagram'}
 
 @app.route('/acesso')
 def acesso():
     return render_template('acesso.html')
+
+# ==================== CADASTRO DE NOVOS EMBAIXADORES ====================
+
+EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+INSTAGRAM_RE = re.compile(r'^[A-Za-z0-9._]{1,30}$')
+FOTOS_DIR = os.path.join(basedir, 'database', 'fotos')  # fora de images/, que é público
+FOTO_MAX_BYTES = 5 * 1024 * 1024
+FOTO_TIPOS = ((b'\xff\xd8\xff', 'jpg'), (b'\x89PNG\r\n\x1a\n', 'png'))  # assinatura → extensão
+
+def validar_cadastro(data, admin=False):
+    """Confere o formulário de cadastro. Retorna (campos, None) ou (None, (campo, mensagem)).
+    admin=True é a edição na ficha do admin: só o nome é obrigatório (quem foi criado direto pelo
+    admin não tem os outros dados), o que vier preenchido passa pelas mesmas regras; sem CPF nem termos."""
+    texto = lambda chave: str(data.get(chave) or '').strip()
+    digitos = lambda chave: ''.join(filter(str.isdigit, texto(chave)))
+    vazio_ok = lambda chave: admin and not texto(chave)
+
+    obrigatorios = (('nome', 'Nome completo', 100), ('endereco', 'Endereço completo', 200),
+                    ('bairro', 'Bairro', 100), ('faculdade', 'Faculdade', 150))
+    campos = {}
+    for chave, rotulo, limite in obrigatorios:
+        valor = ' '.join(texto(chave).split())
+        if not valor and chave != 'nome' and admin:
+            campos[chave] = None
+            continue
+        if not valor:
+            return None, (chave, f'Preencha o campo {rotulo}.')
+        if len(valor) > limite:
+            return None, (chave, f'{rotulo}: use no máximo {limite} caracteres.')
+        campos[chave] = valor
+    if not admin and len(campos['nome'].split()) < 2:
+        return None, ('nome', 'Informe nome e sobrenome.')
+
+    cep = digitos('cep')
+    if vazio_ok('cep'):
+        campos['cep'] = None
+    elif len(cep) != 8:
+        return None, ('cep', 'CEP deve ter 8 números.')
+    else:
+        campos['cep'] = f'{cep[:5]}-{cep[5:]}'
+
+    email = texto('email').lower()
+    if vazio_ok('email'):
+        campos['email'] = None
+    elif not EMAIL_RE.match(email) or len(email) > 120:
+        return None, ('email', 'Informe um e-mail válido, como nome@exemplo.com.')
+    else:
+        campos['email'] = email
+
+    if not admin:  # o CPF é o login: o admin não troca pela ficha
+        cpf = digitos('cpf')
+        if not validate_cpf(cpf):
+            return None, ('cpf', 'CPF inválido. Confira os 11 números.')
+        campos['cpf'] = format_cpf(cpf)
+
+    telefone = digitos('telefone')
+    if vazio_ok('telefone'):
+        campos['telefone'] = None
+    elif len(telefone) not in (10, 11):
+        return None, ('telefone', 'Telefone deve ter DDD e número (10 ou 11 dígitos).')
+    else:
+        campos['telefone'] = telefone
+
+    if vazio_ok('nascimento'):
+        campos['nascimento'] = None
+    else:
+        nascimento = None
+        for formato in ('%d/%m/%Y', '%Y-%m-%d'):  # o que a pessoa digita, ou ISO
+            try:
+                nascimento = datetime.strptime(texto('nascimento'), formato).date()
+                break
+            except ValueError:
+                pass
+        if nascimento is None:
+            return None, ('nascimento', 'Informe a data de nascimento no formato dd/mm/aaaa.')
+        if not (datetime(1900, 1, 1).date() <= nascimento < datetime.now().date()):
+            return None, ('nascimento', 'Data de nascimento inválida.')
+        campos['nascimento'] = nascimento
+
+    instagram = texto('instagram').lstrip('@')
+    if instagram and not INSTAGRAM_RE.match(instagram):
+        return None, ('instagram', 'Instagram: use só letras, números, ponto e _.')
+    campos['instagram'] = instagram or None
+
+    if not admin and data.get('termos') is not True:
+        return None, ('termos', 'Para continuar, aceite os termos e condições.')
+    return campos, None
+
+@app.route('/cadastro', methods=['GET', 'POST'])
+def cadastro():
+    if request.method == 'GET':
+        return render_template('cadastro.html', regulamento=TEXTO_DEMO)
+
+    if not request.is_json:  # JSON exige preflight em outra origem: barra envio forjado de formulário
+        return jsonify({'success': False, 'message': 'Envie o formulário pela página de cadastro.'}), 415
+    campos, erro = validar_cadastro(request.get_json(silent=True) or {})
+    if erro:
+        return jsonify({'success': False, 'campo': erro[0], 'message': erro[1]}), 400
+
+    if User.query.filter_by(cpf=campos['cpf']).first():
+        return jsonify({'success': False, 'campo': 'cpf',
+                        'message': 'Este CPF já é de um embaixador. Entre por "Já sou Embaixador".'}), 409
+    if Cadastro.query.filter_by(cpf=campos['cpf']).first():
+        return jsonify({'success': False, 'campo': 'cpf',
+                        'message': 'Já recebemos um cadastro com este CPF. Aguarde a confirmação.'}), 409
+
+    # shortcut: sem limite de envios por IP; se aparecer spam, pôr rate limit nesta rota.
+    novo = Cadastro(termos_aceitos_em=datetime.now(timezone.utc).replace(tzinfo=None), **campos)  # UTC, como o resto
+    db.session.add(novo)
+    db.session.commit()
+    session['cadastro_id'] = novo.id
+    return jsonify({'success': True, 'redirect': url_for('cadastro_concluido')}), 201
+
+@app.route('/cadastro/concluido')
+def cadastro_concluido():
+    pedido = Cadastro.query.get(session['cadastro_id']) if session.get('cadastro_id') else None
+    if pedido is None:
+        return redirect(url_for('cadastro'))
+    return render_template('cadastro_concluido.html', pedido=pedido)
+
+@app.route('/cadastro/foto', methods=['GET', 'POST'])
+def cadastro_foto():
+    pedido = Cadastro.query.get(session['cadastro_id']) if session.get('cadastro_id') else None
+    if pedido is None:
+        return jsonify({'success': False, 'message': 'Faça o cadastro antes de enviar a foto.'}), 403
+    if request.method == 'GET':
+        # Só quem fez o cadastro (pela sessão) vê a própria foto; a pasta não é pública
+        return enviar_foto(pedido.foto, 'private, no-store')
+    if (request.content_length or 0) > FOTO_MAX_BYTES + 64 * 1024:
+        return jsonify({'success': False, 'message': 'A foto deve ter no máximo 5 MB.'}), 413
+
+    arquivo = request.files.get('foto')
+    conteudo = arquivo.read(FOTO_MAX_BYTES + 1) if arquivo else b''
+    if not conteudo:
+        return jsonify({'success': False, 'message': 'Escolha uma foto.'}), 400
+    if len(conteudo) > FOTO_MAX_BYTES:
+        return jsonify({'success': False, 'message': 'A foto deve ter no máximo 5 MB.'}), 413
+    # O tipo vem dos bytes do arquivo, nunca do nome ou do Content-Type enviados
+    extensao = next((ext for assinatura, ext in FOTO_TIPOS if conteudo.startswith(assinatura)), None)
+    if extensao is None and conteudo[:4] == b'RIFF' and conteudo[8:12] == b'WEBP':
+        extensao = 'webp'
+    if extensao is None:
+        return jsonify({'success': False, 'message': 'Envie a foto em JPG, PNG ou WebP.'}), 400
+
+    os.makedirs(FOTOS_DIR, exist_ok=True)
+    nome = f'cadastro-{pedido.id}.{extensao}'
+    for antigo in os.listdir(FOTOS_DIR):  # reenvio troca a foto anterior
+        if antigo.startswith(f'cadastro-{pedido.id}.') and antigo != nome:
+            os.remove(os.path.join(FOTOS_DIR, antigo))
+    with open(os.path.join(FOTOS_DIR, nome), 'wb') as destino:
+        destino.write(conteudo)
+    pedido.foto = nome
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Foto recebida! Obrigado.'})
 
 @app.route('/recadastro')
 @user_required
@@ -479,15 +757,120 @@ def recadastro():
 @app.route('/campanhas')
 @user_required
 def campanhas():
-    return render_template('campanhas.html', campanhas=CAMPANHAS_DEMO)
+    hoje = hoje_brasil()
+    inscricoes = get_current_user().inscricoes
+    # "Minhas campanhas": aprovado e ainda não acabou (inclui as que vão começar); depois as encerradas
+    # em que ele mandou o vídeo, que levam ao "Campanha encerrada!" (Figma 94:20)
+    aceitas = [i for i in inscricoes if i.status == 'aprovado']
+    minhas = (sorted((i.campanha for i in aceitas if i.campanha.fim >= hoje), key=lambda c: (c.fim, c.id))
+              + sorted((i.campanha for i in aceitas if i.campanha.fim < hoje and i.video),
+                       key=lambda c: (c.fim, c.id), reverse=True))
+    aprovadas = {i.campanha_id for i in aceitas}
+    pendentes = {i.campanha_id for i in inscricoes if i.status == 'pendente'}  # selo "Solicitado" (Figma 26:34)
+    ativas = Campanha.query.filter(Campanha.inicio <= hoje, Campanha.fim >= hoje).order_by(Campanha.fim, Campanha.id)
+    return render_template('campanhas.html', minhas=minhas, pendentes=pendentes,
+                           campanhas=[c for c in ativas if c.id not in aprovadas])
 
 @app.route('/campanhas/<int:campanha_id>')
 @user_required
 def campanha(campanha_id):
-    escolhida = next((c for c in CAMPANHAS_DEMO if c['id'] == campanha_id), None)
+    escolhida = db.session.get(Campanha, campanha_id)
     if escolhida is None:
         abort(404)
-    return render_template('campanha.html', campanha=escolhida)
+    inscricao = InscricaoCampanha.query.filter_by(user_id=get_current_user().id, campanha_id=campanha_id).first()
+    if escolhida.situacao != 'ativa' and not inscricao:  # fora do prazo, só quem já se inscreveu ainda vê
+        abort(404)
+    return render_template('campanha.html', campanha=escolhida, inscricao=inscricao,
+                           video_max_mb=VIDEO_MAX_BYTES // (1024 * 1024))
+
+@app.route('/campanhas/<int:campanha_id>/inscricao', methods=['POST'])
+@user_required
+def inscrever_campanha(campanha_id):
+    if not request.is_json:  # JSON exige preflight em outra origem: barra envio forjado de formulário
+        return jsonify({'success': False, 'message': 'Envie pela página da campanha.'}), 415
+    escolhida = db.session.get(Campanha, campanha_id)
+    if escolhida is None:
+        return jsonify({'success': False, 'message': 'Campanha não encontrada.'}), 404
+    if escolhida.situacao != 'ativa':
+        return jsonify({'success': False, 'message': 'As inscrições desta campanha estão fechadas.'}), 409
+
+    user_id = get_current_user().id
+    if not InscricaoCampanha.query.filter_by(user_id=user_id, campanha_id=campanha_id).first():
+        db.session.add(InscricaoCampanha(user_id=user_id, campanha_id=campanha_id))
+        try:
+            db.session.commit()
+        except IntegrityError:  # clique duplo: a outra requisição já gravou a mesma inscrição
+            db.session.rollback()
+    return jsonify({'success': True})
+
+# shortcut: limite de 200 MB pensado para um Reels de celular; com vídeos maiores ou muitos
+# embaixadores, mandar direto para um armazenamento de arquivos (S3 ou similar) em vez do disco.
+VIDEOS_DIR = os.path.join(basedir, 'database', 'videos')  # fora de images/, que é público
+VIDEO_MAX_BYTES = 200 * 1024 * 1024
+
+def tipo_video(inicio):
+    """Extensão pelo começo do arquivo (MP4/MOV têm 'ftyp' no byte 4; WebM começa com EBML)."""
+    if inicio[4:8] == b'ftyp':
+        return 'mov' if inicio[8:12] == b'qt  ' else 'mp4'
+    if inicio.startswith(b'\x1a\x45\xdf\xa3'):
+        return 'webm'
+    return None
+
+@app.route('/campanhas/<int:campanha_id>/video', methods=['POST'])
+@user_required
+def enviar_video(campanha_id):
+    # Formulário de outro site não consegue mandar este cabeçalho (exigiria permissão de CORS)
+    if request.headers.get('X-Requested-With') != 'fetch':
+        return jsonify({'success': False, 'message': 'Envie pela página da campanha.'}), 415
+    inscricao = InscricaoCampanha.query.filter_by(user_id=get_current_user().id, campanha_id=campanha_id).first()
+    if inscricao is None or inscricao.status != 'aprovado':
+        return jsonify({'success': False, 'message': 'Só quem está participando pode enviar o vídeo.'}), 403
+    if inscricao.campanha.situacao != 'ativa':
+        return jsonify({'success': False, 'message': 'O envio de vídeos desta campanha está fechado.'}), 409
+    if (request.content_length or 0) > VIDEO_MAX_BYTES + 64 * 1024:
+        return jsonify({'success': False, 'message': 'O vídeo deve ter no máximo 200 MB.'}), 413
+
+    arquivo = request.files.get('video')
+    extensao = tipo_video(arquivo.stream.read(12)) if arquivo else None
+    if not arquivo:
+        return jsonify({'success': False, 'message': 'Escolha um vídeo.'}), 400
+    if extensao is None:  # o tipo vem dos bytes, nunca do nome ou do Content-Type enviados
+        return jsonify({'success': False, 'message': 'Envie o vídeo em MP4, MOV ou WebM.'}), 400
+    arquivo.stream.seek(0)
+
+    os.makedirs(VIDEOS_DIR, exist_ok=True)
+    nome = f'inscricao-{inscricao.id}.{extensao}'
+    caminho = os.path.join(VIDEOS_DIR, nome)
+    arquivo.save(caminho)
+    if os.path.getsize(caminho) > VIDEO_MAX_BYTES:  # content_length pode faltar (envio em partes)
+        os.remove(caminho)
+        return jsonify({'success': False, 'message': 'O vídeo deve ter no máximo 200 MB.'}), 413
+    if inscricao.video and inscricao.video != nome:  # reenvio com outro formato troca o arquivo anterior
+        antigo = os.path.join(VIDEOS_DIR, inscricao.video)
+        if os.path.exists(antigo):
+            os.remove(antigo)
+    inscricao.video = nome
+    inscricao.video_enviado_em = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Vídeo enviado! Obrigada por participar.'})
+
+@app.route('/minha-foto')
+@user_required
+def minha_foto():
+    return enviar_foto(get_current_user().foto)
+
+def apagar_foto(arquivo):
+    if arquivo and os.path.exists(os.path.join(FOTOS_DIR, arquivo)):
+        os.remove(os.path.join(FOTOS_DIR, arquivo))
+
+def enviar_foto(arquivo, cache='private, no-cache'):
+    """Foto de database/fotos/ (pasta não pública). no-cache revalida pelo ETag: troca de foto aparece na hora."""
+    if not arquivo or not os.path.exists(os.path.join(FOTOS_DIR, arquivo)):
+        abort(404)
+    resposta = send_from_directory(FOTOS_DIR, arquivo, max_age=0)
+    resposta.headers['Cache-Control'] = cache
+    resposta.headers['X-Content-Type-Options'] = 'nosniff'
+    return resposta
 
 @app.route('/logout')
 def logout():
@@ -544,7 +927,9 @@ def admin_dashboard():
         'total_lists': total_lists
     }
     
-    return render_template('admin/dashboard.html', admin=admin, users=users, stats=stats)
+    # Para o "Novo Embaixador" já entrar numa campanha: só as que ainda aceitam participantes
+    campanhas = [c for c in Campanha.query.order_by(Campanha.inicio) if c.situacao != 'encerrada']
+    return render_template('admin/dashboard.html', admin=admin, users=users, stats=stats, campanhas=campanhas)
 
 @app.route('/admin/api/users')
 @admin_required
@@ -604,6 +989,15 @@ def admin_create_user():
     
     if User.query.filter_by(cpf=cpf_formatted).first():
         return jsonify({'success': False, 'message': 'Este CPF já está cadastrado!'}), 400
+
+    campanha = None
+    if data.get('campanha_id'):
+        try:
+            campanha = db.session.get(Campanha, int(data['campanha_id']))
+        except (TypeError, ValueError):
+            pass
+        if campanha is None or campanha.situacao == 'encerrada':
+            return jsonify({'success': False, 'message': 'Escolha uma campanha que ainda não terminou.'}), 400
     
     try:
         hashed_password = generate_password_hash(password)
@@ -620,11 +1014,19 @@ def admin_create_user():
         )
         
         db.session.add(new_user)
+        # Quem veio do formulário "Quero ser Embaixador" leva a foto e tem o pedido aprovado
+        pedido = Cadastro.query.filter_by(cpf=cpf_formatted).first()
+        if pedido:
+            new_user.foto = pedido.foto
+            copiar_contato_do_pedido(new_user, pedido)
+            pedido.status = 'aprovado'
+        if campanha:  # entra já aprovado, como no "Adicionar participante" da campanha
+            db.session.add(InscricaoCampanha(user=new_user, campanha=campanha, status='aprovado'))
         db.session.commit()
         
         return jsonify({
             'success': True,
-            'message': 'Usuário cadastrado com sucesso!',
+            'message': f'Embaixador cadastrado e incluído em "{campanha.titulo}"!' if campanha else 'Usuário cadastrado com sucesso!',
             'user': {
                 'id': new_user.id,
                 'name': new_user.name,
@@ -890,8 +1292,15 @@ def admin_delete_user(user_id):
         # A relação User.history_entries está configurada com
         # cascade='all, delete-orphan', então o histórico será
         # removido automaticamente junto com o usuário.
+        inscricoes = list(user.inscricoes)
+        foto = user.foto
+        # O pedido de cadastro vai junto: senão o CPF fica barrado no "Quero ser Embaixador"
+        Cadastro.query.filter_by(cpf=user.cpf).delete()
         db.session.delete(user)
         db.session.commit()
+        for inscricao in inscricoes:  # os vídeos das campanhas ficam em disco, fora do banco
+            apagar_video(inscricao)
+        apagar_foto(foto)
         return jsonify({'success': True, 'message': 'Usuário excluído com sucesso!'})
     except OperationalError as e:
         # Caso a tabela de histórico ainda não exista em algum ambiente,
@@ -913,6 +1322,287 @@ def admin_delete_user(user_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'message': f'Erro ao excluir: {str(e)}'}), 500
+
+# ==================== EMBAIXADORES (ADMIN) ====================
+# Lista de embaixadores e de pedidos do "Quero ser Embaixador" aguardando liberação, e a ficha de cada um.
+# Liberar um pedido usa o POST /admin/api/user, que herda foto e contato do pedido pelo CPF.
+
+def resumo_embaixador(u):
+    return {'id': u.id, 'nome': u.name, 'cpf': u.cpf, 'cupom': u.coupon, 'email': u.email,
+            'telefone': formatar_telefone(u.telefone), 'faculdade': u.faculdade, 'foto': bool(u.foto),
+            'vendas': u.total_sales or 0, 'campanhas': sum(1 for i in u.inscricoes if i.status == 'aprovado')}
+
+def resumo_pedido(p):
+    return {'id': p.id, 'nome': p.nome, 'cpf': p.cpf, 'email': p.email, 'telefone': formatar_telefone(p.telefone),
+            'faculdade': p.faculdade, 'foto': bool(p.foto), 'enviado_em': data_hora(p.created_at)}
+
+@app.route('/admin/embaixadores')
+@admin_required
+def admin_embaixadores():
+    dados = {'embaixadores': [resumo_embaixador(u) for u in User.query.order_by(User.name)],
+             'pedidos': [resumo_pedido(p) for p in
+                         Cadastro.query.filter_by(status='pendente').order_by(Cadastro.created_at, Cadastro.id)]}
+    return render_template('admin/embaixadores.html', admin=get_current_admin(), dados=dados)
+
+@app.route('/admin/embaixadores/<int:user_id>')
+@admin_required
+def admin_embaixador(user_id):
+    user = db.session.get(User, user_id) or abort(404)
+    inscricoes = sorted(user.inscricoes, key=lambda i: i.campanha.fim, reverse=True)
+    historico = (UserHistory.query.filter_by(user_id=user.id)
+                 .order_by(UserHistory.created_at.desc(), UserHistory.id.desc()).limit(10).all())
+    return render_template('admin/embaixador.html', admin=get_current_admin(), pessoa=user, nome=user.name,
+                           pedido=Cadastro.query.filter_by(cpf=user.cpf).first(),
+                           inscricoes=inscricoes, historico=historico)
+
+@app.route('/admin/pedidos/<int:pedido_id>')
+@admin_required
+def admin_pedido(pedido_id):
+    pedido = db.session.get(Cadastro, pedido_id) or abort(404)
+    user = User.query.filter_by(cpf=pedido.cpf).first()
+    if user:  # já liberado: a ficha certa é a do embaixador
+        return redirect(url_for('admin_embaixador', user_id=user.id))
+    campanhas = [c for c in Campanha.query.order_by(Campanha.inicio) if c.situacao != 'encerrada']
+    return render_template('admin/embaixador.html', admin=get_current_admin(), pessoa=pedido, nome=pedido.nome,
+                           pedido=pedido, campanhas=campanhas)
+
+@app.route('/admin/embaixadores/<int:user_id>/foto')
+@admin_required
+def admin_foto_embaixador(user_id):
+    return enviar_foto((db.session.get(User, user_id) or abort(404)).foto)
+
+@app.route('/admin/pedidos/<int:pedido_id>/foto')
+@admin_required
+def admin_foto_pedido(pedido_id):
+    return enviar_foto((db.session.get(Cadastro, pedido_id) or abort(404)).foto)
+
+@app.route('/admin/api/embaixadores/<int:user_id>', methods=['PUT'])
+@admin_required
+def admin_editar_embaixador(user_id):
+    """Ficha: nome e dados de contato. Cupom, vendas, listas e meta seguem no modal do Dashboard."""
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify({'success': False, 'message': 'Embaixador não encontrado.'}), 404
+    if not request.is_json:
+        return jsonify({'success': False, 'message': 'Envie pela ficha do embaixador.'}), 415
+    campos, erro = validar_cadastro(request.get_json(silent=True) or {}, admin=True)
+    if erro:
+        return jsonify({'success': False, 'campo': erro[0], 'message': erro[1]}), 400
+    user.name = campos.pop('nome')
+    for campo, valor in campos.items():
+        setattr(user, campo, valor)
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Dados atualizados!'})
+
+@app.route('/admin/api/pedidos/<int:pedido_id>', methods=['DELETE'])
+@admin_required
+def admin_recusar_pedido(pedido_id):
+    """Recusa = apaga o pedido e a foto: a pessoa pode se cadastrar de novo com o mesmo CPF."""
+    pedido = db.session.get(Cadastro, pedido_id)
+    if pedido is None or pedido.status != 'pendente':
+        return jsonify({'success': False, 'message': 'Pedido não encontrado.'}), 404
+    foto = pedido.foto
+    db.session.delete(pedido)
+    db.session.commit()
+    apagar_foto(foto)
+    return jsonify({'success': True, 'message': 'Pedido recusado e removido.'})
+
+# ==================== CAMPANHAS (ADMIN) ====================
+
+CAMPANHA_LIMITES = {'titulo': 80, 'resumo': 120, 'premio': 60, 'tarefa': 60, 'descricao': 5000}
+CAMPANHA_ROTULOS = {'titulo': 'o título', 'resumo': 'o resumo', 'premio': 'o prêmio',
+                    'tarefa': 'a tarefa', 'descricao': 'a descrição'}
+CAMPANHA_REDES = ('instagram',)
+
+def validar_campanha(data):
+    """Devolve (campos, None) ou (None, mensagem de erro)."""
+    if not isinstance(data, dict):
+        return None, 'Dados não fornecidos!'
+    campos = {}
+    for chave, limite in CAMPANHA_LIMITES.items():
+        valor = str(data.get(chave) or '').strip()
+        if not valor:
+            return None, f'Preencha {CAMPANHA_ROTULOS[chave]}.'
+        if len(valor) > limite:
+            return None, f'{CAMPANHA_ROTULOS[chave].split(" ", 1)[1].capitalize()}: no máximo {limite} caracteres.'
+        campos[chave] = valor
+    rede = str(data.get('rede') or '').strip().lower() or None
+    if rede is not None and rede not in CAMPANHA_REDES:
+        return None, 'Rede inválida.'
+    campos['rede'] = rede
+    for chave, rotulo in (('inicio', 'início'), ('fim', 'fim')):
+        try:
+            campos[chave] = date.fromisoformat(str(data.get(chave) or ''))
+        except ValueError:
+            return None, f'Informe a data de {rotulo}.'
+    if campos['fim'] < campos['inicio']:
+        return None, 'A data de fim deve ser igual ou posterior à de início.'
+    return campos, None
+
+def serializar_campanha(c):
+    contagem = Counter(i.status for i in c.inscricoes)
+    return {'id': c.id, 'titulo': c.titulo, 'resumo': c.resumo, 'premio': c.premio, 'tarefa': c.tarefa,
+            'rede': c.rede, 'descricao': c.descricao, 'inicio': c.inicio.isoformat(), 'fim': c.fim.isoformat(),
+            'situacao': c.situacao, 'aprovados': contagem['aprovado'], 'pendentes': contagem['pendente'],
+            'recusados': contagem['recusado']}
+
+def serializar_inscricao(i):
+    return {'id': i.id, 'user_id': i.user_id, 'nome': i.user.name, 'cpf': i.user.cpf, 'cupom': i.user.coupon,
+            'status': i.status, 'created_at': i.created_at.isoformat() if i.created_at else None,
+            'video': bool(i.video),
+            'video_enviado_em': i.video_enviado_em.isoformat() if i.video_enviado_em else None}
+
+def listar_campanhas():
+    return [serializar_campanha(c) for c in Campanha.query.order_by(Campanha.inicio.desc(), Campanha.id.desc())]
+
+@app.route('/admin/campanhas')
+@admin_required
+def admin_campanhas():
+    embaixadores = [{'id': u.id, 'name': u.name, 'cpf': u.cpf} for u in User.query.order_by(User.name)]
+    return render_template('admin/campanhas.html', admin=get_current_admin(),
+                           campanhas=listar_campanhas(), embaixadores=embaixadores)
+
+@app.route('/admin/api/campanhas')
+@admin_required
+def admin_api_campanhas():
+    return jsonify(listar_campanhas())
+
+@app.route('/admin/api/campanhas', methods=['POST'])
+@admin_required
+def admin_criar_campanha():
+    campos, erro = validar_campanha(request.get_json(silent=True))
+    if erro:
+        return jsonify({'success': False, 'message': erro}), 400
+    nova = Campanha(**campos)
+    db.session.add(nova)
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Campanha criada!', 'campanha': serializar_campanha(nova)})
+
+@app.route('/admin/api/campanhas/<int:campanha_id>', methods=['PUT'])
+@admin_required
+def admin_editar_campanha(campanha_id):
+    campanha = db.get_or_404(Campanha, campanha_id)
+    campos, erro = validar_campanha(request.get_json(silent=True))
+    if erro:
+        return jsonify({'success': False, 'message': erro}), 400
+    for chave, valor in campos.items():
+        setattr(campanha, chave, valor)
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Campanha atualizada!', 'campanha': serializar_campanha(campanha)})
+
+@app.route('/admin/api/campanhas/<int:campanha_id>', methods=['DELETE'])
+@admin_required
+def admin_excluir_campanha(campanha_id):
+    campanha = db.get_or_404(Campanha, campanha_id)
+    inscricoes = list(campanha.inscricoes)
+    db.session.delete(campanha)  # leva junto as inscrições (cascade)
+    db.session.commit()
+    for inscricao in inscricoes:
+        apagar_video(inscricao)
+    return jsonify({'success': True, 'message': 'Campanha excluída!'})
+
+@app.route('/admin/api/campanhas/<int:campanha_id>/inscricoes')
+@admin_required
+def admin_inscricoes(campanha_id):
+    campanha = db.get_or_404(Campanha, campanha_id)
+    ordem = {s: n for n, s in enumerate(INSCRICAO_STATUS)}  # pendentes primeiro: são as que pedem ação
+    inscricoes = sorted(campanha.inscricoes, key=lambda i: (ordem.get(i.status, 9), i.user.name.lower()))
+    return jsonify([serializar_inscricao(i) for i in inscricoes])
+
+@app.route('/admin/api/campanhas/<int:campanha_id>/inscricoes', methods=['POST'])
+@admin_required
+def admin_adicionar_participante(campanha_id):
+    """O admin coloca um embaixador direto na campanha, já aprovado."""
+    campanha = db.get_or_404(Campanha, campanha_id)
+    data = request.get_json(silent=True) or {}
+    try:
+        user = db.session.get(User, int(data.get('user_id')))
+    except (TypeError, ValueError):
+        user = None
+    if user is None:
+        return jsonify({'success': False, 'message': 'Escolha um embaixador.'}), 400
+    inscricao = InscricaoCampanha.query.filter_by(user_id=user.id, campanha_id=campanha.id).first()
+    if inscricao is None:
+        inscricao = InscricaoCampanha(user_id=user.id, campanha_id=campanha.id)
+        db.session.add(inscricao)
+    inscricao.status = 'aprovado'
+    db.session.commit()
+    return jsonify({'success': True, 'message': f'{user.name} está participando.',
+                    'inscricao': serializar_inscricao(inscricao)})
+
+@app.route('/admin/api/inscricoes/<int:inscricao_id>', methods=['PUT'])
+@admin_required
+def admin_decidir_inscricao(inscricao_id):
+    inscricao = db.get_or_404(InscricaoCampanha, inscricao_id)
+    status = (request.get_json(silent=True) or {}).get('status')
+    if status not in INSCRICAO_STATUS:
+        return jsonify({'success': False, 'message': 'Situação inválida.'}), 400
+    inscricao.status = status
+    db.session.commit()
+    mensagens = {'aprovado': 'Participação aprovada!', 'recusado': 'Participação recusada.',
+                 'pendente': 'Inscrição voltou para análise.'}
+    return jsonify({'success': True, 'message': mensagens[status], 'inscricao': serializar_inscricao(inscricao)})
+
+@app.route('/admin/inscricoes/<int:inscricao_id>/video')
+@admin_required
+def admin_video_inscricao(inscricao_id):
+    inscricao = db.get_or_404(InscricaoCampanha, inscricao_id)
+    if not inscricao.video or not os.path.exists(os.path.join(VIDEOS_DIR, inscricao.video)):
+        abort(404)
+    nome = f"{secure_filename(inscricao.user.name) or 'embaixador'}-campanha-{inscricao.campanha_id}"
+    resposta = send_from_directory(VIDEOS_DIR, inscricao.video, as_attachment=True,
+                                   download_name=f'{nome}.{inscricao.video.rsplit(".", 1)[1]}')
+    resposta.headers['Cache-Control'] = 'private, no-store'
+    return resposta
+
+def apagar_video(inscricao):
+    if inscricao.video:
+        caminho = os.path.join(VIDEOS_DIR, inscricao.video)
+        if os.path.exists(caminho):
+            os.remove(caminho)
+
+@app.route('/admin/api/inscricoes/<int:inscricao_id>', methods=['DELETE'])
+@admin_required
+def admin_remover_inscricao(inscricao_id):
+    inscricao = db.get_or_404(InscricaoCampanha, inscricao_id)
+    db.session.delete(inscricao)
+    db.session.commit()
+    apagar_video(inscricao)
+    return jsonify({'success': True, 'message': 'Embaixador removido da campanha.'})
+
+# ==================== BUSCA DO ADMIN ====================
+
+BUSCA_LIMITE = 6  # por grupo no painel de resultados; o resto fica no "Ver todos"
+
+def normalizar_busca(texto):
+    """Minúsculas e sem acento: "Clínico" casa com "clinico"."""
+    return unicodedata.normalize('NFKD', texto or '').encode('ascii', 'ignore').decode().lower()
+
+@app.route('/admin/api/busca')
+@admin_required
+def admin_busca():
+    termo = normalizar_busca(request.args.get('q', '').strip())
+    if len(termo) < 2:
+        return jsonify({'embaixadores': [], 'total_embaixadores': 0, 'campanhas': [], 'total_campanhas': 0})
+    digitos = re.sub(r'\D', '', termo)
+
+    # shortcut: filtra em Python (acentos e CPF sem pontuação, igual em SQLite e PostgreSQL);
+    # passar para o banco se houver milhares de embaixadores ou campanhas.
+    def casa_embaixador(u):
+        return (termo in normalizar_busca(f'{u.name} {u.cpf} {u.coupon}')
+                or (len(digitos) >= 3 and digitos in re.sub(r'\D', '', u.cpf)))
+    embaixadores = [u for u in User.query.order_by(User.name) if casa_embaixador(u)]
+    campanhas = [c for c in Campanha.query.order_by(Campanha.inicio.desc(), Campanha.id.desc())
+                 if termo in normalizar_busca(' '.join((c.titulo, c.resumo, c.premio, c.tarefa)))]
+
+    return jsonify({
+        'embaixadores': [{'id': u.id, 'name': u.name, 'cpf': u.cpf, 'coupon': u.coupon}
+                         for u in embaixadores[:BUSCA_LIMITE]],
+        'total_embaixadores': len(embaixadores),
+        'campanhas': [{'id': c.id, 'titulo': c.titulo, 'resumo': c.resumo, 'situacao': c.situacao,
+                       'inicio': c.inicio.isoformat(), 'fim': c.fim.isoformat()} for c in campanhas[:BUSCA_LIMITE]],
+        'total_campanhas': len(campanhas),
+    })
 
 @app.route('/admin/logout')
 def admin_logout():
@@ -1043,11 +1733,69 @@ def migrate_user_history_add_list_fields():
         print(f'Erro na migração de user_history: {str(e)}')
         print(traceback.format_exc())
 
+def migrate_user_add_foto():
+    """Adiciona user.foto em bancos criados antes dela (create_all não altera tabela existente)."""
+    from sqlalchemy import inspect, text
+    if 'foto' not in [c['name'] for c in inspect(db.engine).get_columns('user')]:
+        with db.engine.begin() as conexao:
+            conexao.execute(text('ALTER TABLE "user" ADD COLUMN foto VARCHAR(100)'))
+
+CAMPOS_CONTATO = ('email', 'telefone', 'endereco', 'cep', 'bairro', 'nascimento', 'faculdade', 'instagram')
+
+def migrate_user_add_contato():
+    """Colunas de contato em user (bancos criados antes delas). Devolve True se acabou de criá-las."""
+    from sqlalchemy import inspect, text
+    colunas = {'email_contato': 'VARCHAR(120)', 'telefone': 'VARCHAR(20)', 'endereco': 'VARCHAR(200)',
+               'cep': 'VARCHAR(9)', 'bairro': 'VARCHAR(100)', 'nascimento': 'DATE', 'faculdade': 'VARCHAR(150)',
+               'instagram': 'VARCHAR(30)'}
+    existentes = [c['name'] for c in inspect(db.engine).get_columns('user')]
+    faltando = [nome for nome in colunas if nome not in existentes]
+    with db.engine.begin() as conexao:
+        for nome in faltando:
+            conexao.execute(text(f'ALTER TABLE "user" ADD COLUMN {nome} {colunas[nome]}'))
+    return bool(faltando)
+
+def copiar_contato_do_pedido(user, pedido):
+    for campo in CAMPOS_CONTATO:
+        setattr(user, campo, getattr(pedido, campo))
+
+def preencher_contato_dos_pedidos():
+    """Embaixadores liberados antes de o contato existir em user: copia do pedido aprovado (mesmo CPF)."""
+    for pedido in Cadastro.query.filter_by(status='aprovado'):
+        user = User.query.filter_by(cpf=pedido.cpf).first()
+        if user and all(getattr(user, campo) is None for campo in CAMPOS_CONTATO):
+            copiar_contato_do_pedido(user, pedido)
+    db.session.commit()
+
+def semear_campanhas_demo():
+    hoje = hoje_brasil()
+    for _ in range(3):  # sem id explícito: no PostgreSQL, id fixo não avança a sequência
+        db.session.add(Campanha(**CAMPANHA_DEMO, inicio=hoje, fim=hoje + timedelta(days=60)))
+    db.session.commit()
+
+def migrate_inscricao_add_video():
+    """Colunas do vídeo da campanha em bancos criados antes delas."""
+    from sqlalchemy import inspect, text
+    existentes = [c['name'] for c in inspect(db.engine).get_columns('inscricao_campanha')]
+    with db.engine.begin() as conexao:
+        if 'video' not in existentes:
+            conexao.execute(text('ALTER TABLE inscricao_campanha ADD COLUMN video VARCHAR(100)'))
+        if 'video_enviado_em' not in existentes:
+            conexao.execute(text('ALTER TABLE inscricao_campanha ADD COLUMN video_enviado_em TIMESTAMP'))
+
 def create_tables():
     with app.app_context():
+        from sqlalchemy import inspect
         # Executar migração antes de criar tabelas
         migrate_email_to_cpf()
+        campanha_nova = not inspect(db.engine).has_table('campanha')
         db.create_all()
+        if campanha_nova:
+            semear_campanhas_demo()
+        migrate_user_add_foto()
+        if migrate_user_add_contato():
+            preencher_contato_dos_pedidos()
+        migrate_inscricao_add_video()
         migrate_user_history_add_list_fields()
         create_default_admin()
 
