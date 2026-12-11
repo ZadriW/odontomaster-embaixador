@@ -3,8 +3,10 @@ from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from functools import wraps
+import json
 import os
 import re
+import secrets
 import unicodedata
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
@@ -111,6 +113,7 @@ class User(db.Model):
     nascimento = db.Column(db.Date, nullable=True)
     faculdade = db.Column(db.String(150), nullable=True)
     instagram = db.Column(db.String(30), nullable=True)   # sem o @
+    card = db.Column(db.String(100), nullable=True)       # arte enviada pelo admin, em database/cards/ ("Baixar meu card")
 
     def to_dict(self):
         return {
@@ -192,6 +195,31 @@ class InscricaoCampanha(db.Model):
     # Excluir o embaixador ou a campanha apaga também as inscrições
     user = db.relationship('User', backref=db.backref('inscricoes', cascade='all, delete-orphan'))
     campanha = db.relationship('Campanha', backref=db.backref('inscricoes', cascade='all, delete-orphan'))
+
+# Alteração de dados pedida pelo embaixador em "Dados Pessoais" (menu lateral, Figma 94:191).
+# Só muda o User quando o admin aprova; uma nova solicitação substitui a pendente.
+class AlteracaoDados(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    dados = db.Column(db.Text, nullable=False)          # JSON só com os campos que mudam, já validados
+    status = db.Column(db.String(20), nullable=False, default='pendente')  # pendente | aprovado | recusado
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+    decidido_em = db.Column(db.DateTime, nullable=True)
+
+    user = db.relationship('User', backref=db.backref('alteracoes', cascade='all, delete-orphan',
+                                                      order_by='AlteracaoDados.id'))
+
+    @property
+    def campos(self):
+        dados = json.loads(self.dados)
+        if dados.get('nascimento'):
+            dados['nascimento'] = date.fromisoformat(dados['nascimento'])
+        return dados
+
+# Configurações editadas no admin (chave → valor). Hoje só o WhatsApp do "Conversar com o time".
+class Configuracao(db.Model):
+    chave = db.Column(db.String(50), primary_key=True)
+    valor = db.Column(db.String(500), nullable=True)
 
 # Modelo de Administrador
 class Admin(db.Model):
@@ -324,8 +352,19 @@ def data_hora(momento):
     return (momento - timedelta(hours=3)).strftime('%d/%m/%Y às %H:%M') if momento else ''
 
 @app.template_global()
-def pedidos_aguardando():  # selo no item Embaixadores do menu do admin
-    return Cadastro.query.filter_by(status='pendente').count()
+def pedidos_aguardando():  # selo no item Embaixadores do menu do admin: pedidos + alterações de dados
+    return (Cadastro.query.filter_by(status='pendente').count()
+            + AlteracaoDados.query.filter_by(status='pendente').count())
+
+def configuracao(chave):
+    item = db.session.get(Configuracao, chave)
+    return item.valor if item else None
+
+@app.template_global()
+def whatsapp_time():
+    """Link do "Conversar com o time" (menu lateral). Sem número configurado no admin, o link não aparece."""
+    numero = configuracao('whatsapp_time')
+    return f'https://wa.me/55{numero}' if numero else None
 
 def get_current_admin():
     """Retorna o admin atualmente logado ou None"""
@@ -872,6 +911,98 @@ def enviar_foto(arquivo, cache='private, no-cache'):
     resposta.headers['X-Content-Type-Options'] = 'nosniff'
     return resposta
 
+# ==================== MENU LATERAL DO EMBAIXADOR (Figma 94:191) ====================
+
+CARDS_DIR = os.path.join(basedir, 'database', 'cards')  # fora de images/, que é público
+CARD_MAX_BYTES = 15 * 1024 * 1024
+# O que o embaixador pode mudar em "Dados Pessoais". Nome e CPF (o login) só o admin troca.
+CAMPOS_EDITAVEIS = {'email': 'E-mail', 'telefone': 'Telefone', 'nascimento': 'Nascimento', 'instagram': 'Instagram',
+                    'faculdade': 'Faculdade', 'cep': 'CEP', 'bairro': 'Bairro', 'endereco': 'Endereço'}
+
+def exibir_dado(campo, valor):
+    """Valor de contato como a pessoa lê: telefone com máscara, data dd/mm/aaaa, Instagram com @."""
+    if not valor:
+        return ''
+    if campo == 'telefone':
+        return formatar_telefone(valor)
+    if campo == 'nascimento':
+        return valor.strftime('%d/%m/%Y')
+    if campo == 'instagram':
+        return '@' + valor
+    return valor
+
+def linhas_alteracao(alteracao):
+    """[(rótulo, valor atual, valor pedido)] para mostrar a alteração ao admin e ao embaixador."""
+    return [(CAMPOS_EDITAVEIS[campo], exibir_dado(campo, getattr(alteracao.user, campo)), exibir_dado(campo, valor))
+            for campo, valor in alteracao.campos.items()]
+
+def alteracao_pendente(user):
+    return next((a for a in reversed(user.alteracoes) if a.status == 'pendente'), None)
+
+@app.route('/dados', methods=['GET', 'POST'])
+@user_required
+def dados_pessoais():
+    user = get_current_user()
+    pendente = alteracao_pendente(user)
+    if request.method == 'GET':
+        ultima = user.alteracoes[-1] if user.alteracoes else None
+        return render_template('dados.html', user=user, pendente=pendente,
+                               recusada=ultima if ultima and ultima.status == 'recusado' else None,
+                               linhas=linhas_alteracao(pendente) if pendente else [],
+                               valores={c: exibir_dado(c, (pendente.campos if pendente else {}).get(c, getattr(user, c)))
+                                        for c in CAMPOS_EDITAVEIS})
+
+    if not request.is_json:  # JSON exige preflight em outra origem: barra envio forjado de formulário
+        return jsonify({'success': False, 'message': 'Envie pela tela Dados Pessoais.'}), 415
+    enviados = request.get_json(silent=True) or {}
+    campos, erro = validar_cadastro({**{c: enviados.get(c) for c in CAMPOS_EDITAVEIS}, 'nome': user.name}, admin=True)
+    if erro:
+        return jsonify({'success': False, 'campo': erro[0], 'message': erro[1]}), 400
+    mudancas = {c: campos[c] for c in CAMPOS_EDITAVEIS if campos[c] != getattr(user, c)}
+    if not mudancas:
+        return jsonify({'success': False, 'message': 'Nenhum dado foi alterado.'}), 400
+    if pendente:  # a nova solicitação substitui a que ainda não foi analisada
+        db.session.delete(pendente)
+    if mudancas.get('nascimento'):
+        mudancas['nascimento'] = mudancas['nascimento'].isoformat()
+    db.session.add(AlteracaoDados(user_id=user.id, dados=json.dumps(mudancas, ensure_ascii=False)))
+    db.session.commit()
+    return jsonify({'success': True, 'redirect': url_for('dados_pessoais')})
+
+@app.route('/dados/alteracao', methods=['DELETE'])
+@user_required
+def cancelar_alteracao():
+    pendente = alteracao_pendente(get_current_user())
+    if pendente is None:
+        return jsonify({'success': False, 'message': 'Não há solicitação pendente.'}), 404
+    db.session.delete(pendente)
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Solicitação cancelada.'})
+
+@app.route('/regulamento')
+@user_required
+def regulamento():
+    return render_template('regulamento.html', regulamento=TEXTO_DEMO)
+
+def enviar_card(user, baixar):
+    if not user.card or not os.path.exists(os.path.join(CARDS_DIR, user.card)):
+        abort(404)
+    extensao = user.card.rsplit('.', 1)[-1]
+    resposta = send_from_directory(CARDS_DIR, user.card, max_age=0, as_attachment=baixar,
+                                   download_name=f'card-embaixamaster-{user.coupon}.{extensao}'.lower())
+    resposta.headers['Cache-Control'] = 'private, no-cache'
+    resposta.headers['X-Content-Type-Options'] = 'nosniff'
+    return resposta
+
+def apagar_card(arquivo):
+    if arquivo and os.path.exists(os.path.join(CARDS_DIR, arquivo)):
+        os.remove(os.path.join(CARDS_DIR, arquivo))
+
+@app.route('/meu-card')
+@user_required
+def meu_card():
+    return enviar_card(get_current_user(), baixar=True)
+
 @app.route('/logout')
 def logout():
     logout_user_session()  # Remove apenas sessão do user
@@ -1293,7 +1424,7 @@ def admin_delete_user(user_id):
         # cascade='all, delete-orphan', então o histórico será
         # removido automaticamente junto com o usuário.
         inscricoes = list(user.inscricoes)
-        foto = user.foto
+        foto, card = user.foto, user.card
         # O pedido de cadastro vai junto: senão o CPF fica barrado no "Quero ser Embaixador"
         Cadastro.query.filter_by(cpf=user.cpf).delete()
         db.session.delete(user)
@@ -1301,6 +1432,7 @@ def admin_delete_user(user_id):
         for inscricao in inscricoes:  # os vídeos das campanhas ficam em disco, fora do banco
             apagar_video(inscricao)
         apagar_foto(foto)
+        apagar_card(card)
         return jsonify({'success': True, 'message': 'Usuário excluído com sucesso!'})
     except OperationalError as e:
         # Caso a tabela de histórico ainda não exista em algum ambiente,
@@ -1341,7 +1473,11 @@ def resumo_pedido(p):
 def admin_embaixadores():
     dados = {'embaixadores': [resumo_embaixador(u) for u in User.query.order_by(User.name)],
              'pedidos': [resumo_pedido(p) for p in
-                         Cadastro.query.filter_by(status='pendente').order_by(Cadastro.created_at, Cadastro.id)]}
+                         Cadastro.query.filter_by(status='pendente').order_by(Cadastro.created_at, Cadastro.id)],
+             'alteracoes': [{'id': a.id, 'user_id': a.user_id, 'nome': a.user.name, 'cpf': a.user.cpf,
+                             'foto': bool(a.user.foto), 'enviado_em': data_hora(a.created_at),
+                             'campos': ', '.join(CAMPOS_EDITAVEIS[c] for c in a.campos)}
+                            for a in AlteracaoDados.query.filter_by(status='pendente').order_by(AlteracaoDados.id)]}
     return render_template('admin/embaixadores.html', admin=get_current_admin(), dados=dados)
 
 @app.route('/admin/embaixadores/<int:user_id>')
@@ -1351,9 +1487,11 @@ def admin_embaixador(user_id):
     inscricoes = sorted(user.inscricoes, key=lambda i: i.campanha.fim, reverse=True)
     historico = (UserHistory.query.filter_by(user_id=user.id)
                  .order_by(UserHistory.created_at.desc(), UserHistory.id.desc()).limit(10).all())
+    alteracao = alteracao_pendente(user)
     return render_template('admin/embaixador.html', admin=get_current_admin(), pessoa=user, nome=user.name,
                            pedido=Cadastro.query.filter_by(cpf=user.cpf).first(),
-                           inscricoes=inscricoes, historico=historico)
+                           inscricoes=inscricoes, historico=historico, alteracao=alteracao,
+                           linhas_alteracao=linhas_alteracao(alteracao) if alteracao else [])
 
 @app.route('/admin/pedidos/<int:pedido_id>')
 @admin_required
@@ -1393,6 +1531,94 @@ def admin_editar_embaixador(user_id):
         setattr(user, campo, valor)
     db.session.commit()
     return jsonify({'success': True, 'message': 'Dados atualizados!'})
+
+@app.route('/admin/api/alteracoes/<int:alteracao_id>', methods=['PUT'])
+@admin_required
+def admin_decidir_alteracao(alteracao_id):
+    """Aprovar aplica os campos pedidos no embaixador; recusar só registra a decisão (ele vê o aviso)."""
+    alteracao = db.session.get(AlteracaoDados, alteracao_id)
+    if alteracao is None or alteracao.status != 'pendente':
+        return jsonify({'success': False, 'message': 'Solicitação não encontrada ou já analisada.'}), 404
+    decisao = (request.get_json(silent=True) or {}).get('decisao')
+    if decisao not in ('aprovado', 'recusado'):
+        return jsonify({'success': False, 'message': 'Decisão inválida.'}), 400
+    if decisao == 'aprovado':
+        for campo, valor in alteracao.campos.items():
+            setattr(alteracao.user, campo, valor)
+    alteracao.status = decisao
+    alteracao.decidido_em = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.session.commit()
+    return jsonify({'success': True,
+                    'message': 'Alteração aprovada: dados atualizados!' if decisao == 'aprovado' else 'Alteração recusada.'})
+
+@app.route('/admin/embaixadores/<int:user_id>/card')
+@admin_required
+def admin_card_embaixador(user_id):
+    return enviar_card(db.session.get(User, user_id) or abort(404), baixar=False)
+
+@app.route('/admin/api/embaixadores/<int:user_id>/card', methods=['POST', 'DELETE'])
+@admin_required
+def admin_enviar_card(user_id):
+    """Arte do card feita pelo time; o embaixador baixa pelo menu ("Baixar meu card")."""
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify({'success': False, 'message': 'Embaixador não encontrado.'}), 404
+    if request.headers.get('X-Requested-With') != 'fetch':  # outro site não manda este cabeçalho sem CORS
+        return jsonify({'success': False, 'message': 'Envie pela ficha do embaixador.'}), 415
+    antigo = user.card
+    if request.method == 'DELETE':
+        user.card = None
+        db.session.commit()
+        apagar_card(antigo)
+        return jsonify({'success': True, 'message': 'Card removido.'})
+
+    if (request.content_length or 0) > CARD_MAX_BYTES + 64 * 1024:
+        return jsonify({'success': False, 'message': 'O card deve ter no máximo 15 MB.'}), 413
+    arquivo = request.files.get('card')
+    conteudo = arquivo.read(CARD_MAX_BYTES + 1) if arquivo else b''
+    if not conteudo:
+        return jsonify({'success': False, 'message': 'Escolha a imagem do card.'}), 400
+    if len(conteudo) > CARD_MAX_BYTES:
+        return jsonify({'success': False, 'message': 'O card deve ter no máximo 15 MB.'}), 413
+    extensao = next((ext for assinatura, ext in FOTO_TIPOS if conteudo.startswith(assinatura)), None)
+    if extensao is None:  # o tipo vem dos bytes, nunca do nome ou do Content-Type enviados
+        return jsonify({'success': False, 'message': 'Envie o card em PNG ou JPG.'}), 400
+    os.makedirs(CARDS_DIR, exist_ok=True)
+    # Nome novo a cada envio: o navegador do embaixador nunca baixa a arte antiga do cache
+    nome = f'card-{user.id}-{secrets.token_hex(4)}.{extensao}'
+    with open(os.path.join(CARDS_DIR, nome), 'wb') as destino:
+        destino.write(conteudo)
+    user.card = nome
+    db.session.commit()
+    apagar_card(antigo)
+    return jsonify({'success': True, 'message': 'Card enviado! O embaixador já pode baixar.'})
+
+# ==================== CONFIGURAÇÕES (ADMIN) ====================
+
+@app.route('/admin/configuracoes')
+@admin_required
+def admin_configuracoes():
+    numero = configuracao('whatsapp_time')
+    return render_template('admin/configuracoes.html', admin=get_current_admin(),
+                           whatsapp=formatar_telefone(numero) if numero else '')
+
+@app.route('/admin/api/configuracoes', methods=['PUT'])
+@admin_required
+def admin_salvar_configuracoes():
+    if not request.is_json:
+        return jsonify({'success': False, 'message': 'Envie pela tela de configurações.'}), 415
+    digitos = ''.join(filter(str.isdigit, str((request.get_json(silent=True) or {}).get('whatsapp') or '')))
+    if len(digitos) in (12, 13) and digitos.startswith('55'):  # colado com o código do país
+        digitos = digitos[2:]
+    if digitos and len(digitos) not in (10, 11):
+        return jsonify({'success': False, 'campo': 'whatsapp',
+                        'message': 'WhatsApp deve ter DDD e número (10 ou 11 dígitos).'}), 400
+    item = db.session.get(Configuracao, 'whatsapp_time') or Configuracao(chave='whatsapp_time')
+    item.valor = digitos or None
+    db.session.add(item)
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Configurações salvas!' if digitos
+                    else 'WhatsApp removido: o link sai do menu dos embaixadores.'})
 
 @app.route('/admin/api/pedidos/<int:pedido_id>', methods=['DELETE'])
 @admin_required
@@ -1773,6 +1999,12 @@ def semear_campanhas_demo():
         db.session.add(Campanha(**CAMPANHA_DEMO, inicio=hoje, fim=hoje + timedelta(days=60)))
     db.session.commit()
 
+def migrate_user_add_card():
+    from sqlalchemy import inspect, text
+    if 'card' not in [c['name'] for c in inspect(db.engine).get_columns('user')]:
+        with db.engine.begin() as conexao:
+            conexao.execute(text('ALTER TABLE "user" ADD COLUMN card VARCHAR(100)'))
+
 def migrate_inscricao_add_video():
     """Colunas do vídeo da campanha em bancos criados antes delas."""
     from sqlalchemy import inspect, text
@@ -1795,6 +2027,7 @@ def create_tables():
         migrate_user_add_foto()
         if migrate_user_add_contato():
             preencher_contato_dos_pedidos()
+        migrate_user_add_card()
         migrate_inscricao_add_video()
         migrate_user_history_add_list_fields()
         create_default_admin()

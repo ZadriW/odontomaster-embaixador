@@ -59,17 +59,19 @@
     function lista() {
         const dados = JSON.parse($('dadosEmbaixadores').textContent);
         const params = new URLSearchParams(location.search);
-        let aba = params.get('aba') === 'pedidos' ? 'pedidos' : 'embaixadores';
+        let aba = ['pedidos', 'alteracoes'].includes(params.get('aba')) ? params.get('aba') : 'embaixadores';
         let busca = '';
         let pagina = 1;
 
         const COLUNAS = {
             embaixadores: ['Embaixador', 'Contato', 'Faculdade', 'Cupom', 'Campanhas'],
             pedidos: ['Pessoa', 'Contato', 'Faculdade', 'Enviado em'],
+            alteracoes: ['Embaixador', 'Campos alterados', 'Enviado em'],
         };
         const VAZIO = {
             embaixadores: 'Nenhum embaixador cadastrado ainda.',
             pedidos: 'Nenhum pedido aguardando liberação.',
+            alteracoes: 'Nenhuma alteração de dados aguardando aprovação.',
         };
         const nada = '<span class="ficha-vazio">—</span>';
 
@@ -85,10 +87,15 @@
 
         function linha(p) {
             const tipo = aba === 'pedidos' ? 'pedidos' : 'embaixadores';
-            const href = `/admin/${tipo}/${p.id}`;
-            const pessoa = `<div class="user-info">${avatar(p, tipo)}<div class="user-details">
+            const id = aba === 'alteracoes' ? p.user_id : p.id;  // a alteração abre a ficha do embaixador
+            const href = `/admin/${tipo}/${id}`;
+            const pessoa = `<div class="user-info">${avatar({ ...p, id }, tipo)}<div class="user-details">
                 <a class="user-name" href="${href}">${esc(p.nome)}</a>
                 <span class="user-cpf">${esc(p.cpf)}</span></div></div>`;
+            if (aba === 'alteracoes') {
+                return `<tr data-href="${href}"><td>${pessoa}</td><td>${esc(p.campos)}</td>
+                    <td class="periodo">${esc(p.enviado_em)}</td></tr>`;
+            }
             if (aba === 'pedidos') {
                 return `<tr data-href="${href}"><td>${pessoa}</td><td>${contato(p)}</td>
                     <td>${p.faculdade ? esc(p.faculdade) : nada}</td>
@@ -104,7 +111,7 @@
             const termo = normalizarBusca(busca).trim();
             const digitos = termo.replace(/\D/g, '');
             return dados[aba].filter((p) => !termo ||
-                normalizarBusca([p.nome, p.cpf, p.cupom, p.email, p.telefone, p.faculdade].join(' ')).includes(termo) ||
+                normalizarBusca([p.nome, p.cpf, p.cupom, p.email, p.telefone, p.faculdade, p.campos].join(' ')).includes(termo) ||
                 (digitos.length >= 3 && [p.cpf, p.telefone].join(' ').replace(/\D/g, '').includes(digitos)));
         }
 
@@ -118,7 +125,7 @@
                 b.classList.toggle('is-active', b.dataset.aba === aba);
                 b.querySelector('.aba-total').textContent = dados[b.dataset.aba].length;
             });
-            $('tituloTabela').textContent = aba === 'pedidos' ? 'Aguardando liberação' : 'Embaixadores';
+            $('tituloTabela').textContent = { pedidos: 'Aguardando liberação', alteracoes: 'Alterações de dados' }[aba] || 'Embaixadores';
             $('embaixadoresCabeca').innerHTML = `<tr>${COLUNAS[aba].map((c) => `<th>${c}</th>`).join('')}</tr>`;
 
             const itens = filtrados();
@@ -134,7 +141,7 @@
             aba = nova;
             pagina = 1;
             renderizar();
-            history.replaceState(null, '', aba === 'pedidos' ? '?aba=pedidos' : location.pathname);
+            history.replaceState(null, '', aba === 'embaixadores' ? location.pathname : `?aba=${aba}`);
         }
         document.querySelectorAll('.aba[data-aba]').forEach((b) => b.addEventListener('click', () => irAba(b.dataset.aba)));
         document.querySelector('[data-ir-aba]').addEventListener('click', () => irAba('pedidos'));
@@ -147,7 +154,7 @@
 
         if (params.has('q')) {  // vindo do "Ver todos" da busca do cabeçalho
             busca = $('buscaEmbaixador').value = params.get('q');
-            history.replaceState(null, '', aba === 'pedidos' ? '?aba=pedidos' : location.pathname);
+            history.replaceState(null, '', aba === 'embaixadores' ? location.pathname : `?aba=${aba}`);
         }
         renderizar();
     }
@@ -181,6 +188,50 @@
                 sessionStorage.setItem(AVISO, r.data.message);
                 location.reload();
             });
+        }
+
+        // ---- Alteração de dados pedida pelo embaixador ----
+        document.querySelectorAll('[data-decidir]').forEach((botao) => botao.addEventListener('click', async () => {
+            const alteracao = botao.closest('[data-alteracao]').dataset.alteracao;
+            botao.disabled = true;
+            const r = await api('PUT', `/admin/api/alteracoes/${alteracao}`, { decisao: botao.dataset.decidir });
+            botao.disabled = false;
+            if (!r.ok) return showToast(r.data.message || 'Não foi possível salvar a decisão.', 'error');
+            sessionStorage.setItem(AVISO, r.data.message);
+            location.reload();
+        }));
+
+        // ---- Card (arte do time que o embaixador baixa pelo menu) ----
+        const cardInput = $('cardInput');
+        if (cardInput) {
+            const enviarCard = $('cardEnviar');
+            async function card(metodo, corpo) {
+                enviarCard.disabled = true;
+                let r;
+                try {
+                    // X-Requested-With: o servidor recusa envio de formulário vindo de outro site
+                    r = await fetch(`/admin/api/embaixadores/${id}/card`,
+                        { method: metodo, body: corpo, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } });
+                } catch {
+                    enviarCard.disabled = false;
+                    return showToast('Sem conexão. Tente de novo.', 'error');
+                }
+                if (r.status === 401 || r.redirected) return (location.href = '/admin/login');
+                const data = await r.json().catch(() => ({}));
+                enviarCard.disabled = false;
+                if (!r.ok) return showToast(data.message || 'Não foi possível salvar o card.', 'error');
+                sessionStorage.setItem(AVISO, data.message);
+                location.reload();
+            }
+            enviarCard.addEventListener('click', () => cardInput.click());
+            cardInput.addEventListener('change', () => {
+                if (!cardInput.files.length) return;
+                const corpo = new FormData();
+                corpo.append('card', cardInput.files[0]);
+                cardInput.value = '';
+                card('POST', corpo);
+            });
+            if ($('cardRemover')) $('cardRemover').addEventListener('click', () => card('DELETE'));
         }
 
         // ---- Liberar acesso (pedido) ----

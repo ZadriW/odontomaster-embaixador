@@ -92,6 +92,28 @@
         </section>
 
         <div class="ficha-grade">
+            {% if alteracao %}
+            {# Pedida pelo embaixador em "Dados Pessoais"; só vale depois de aprovada aqui #}
+            <section class="ficha-cartao ficha-cartao--largo ficha-alteracao" aria-labelledby="alteracaoTitulo" data-alteracao="{{ alteracao.id }}">
+                <h3 id="alteracaoTitulo">Alteração de dados solicitada</h3>
+                <p class="ficha-sub">Enviada pelo embaixador em {{ alteracao.created_at|data_hora }}.</p>
+                <div class="table-container">
+                    <table class="users-table ficha-historico">
+                        <thead><tr><th>Campo</th><th>Atual</th><th>Pedido</th></tr></thead>
+                        <tbody>
+                            {% for rotulo, atual, novo in linhas_alteracao %}
+                            <tr><td>{{ rotulo }}</td><td>{{ atual or '—' }}</td><td><strong>{{ novo or '(apagar)' }}</strong></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="ficha-acoes">
+                    <button type="button" class="btn-primary" data-decidir="aprovado">Aprovar alteração</button>
+                    <button type="button" class="btn-danger" data-decidir="recusado">Recusar</button>
+                </div>
+            </section>
+            {% endif %}
+
             <section class="ficha-cartao" aria-labelledby="contatoTitulo">
                 <h3 id="contatoTitulo">Contato</h3>
                 <dl>
@@ -147,6 +169,25 @@
                     {% endcall %}
                 </dl>
                 <p class="ficha-nota">Vendas, listas, meta e cupom são alterados no <a href="{{ url_for('admin_dashboard') }}?editar={{ pessoa.id }}">Dashboard</a>.</p>
+            </section>
+
+            {# Arte feita pelo time; o embaixador baixa em "Baixar meu card" no menu do app #}
+            <section class="ficha-cartao" aria-labelledby="cardTitulo">
+                <h3 id="cardTitulo">Card do embaixador</h3>
+                {% if pessoa.card %}
+                <a class="ficha-card" href="{{ url_for('admin_card_embaixador', user_id=pessoa.id) }}" target="_blank" rel="noopener">
+                    <img src="{{ url_for('admin_card_embaixador', user_id=pessoa.id) }}" alt="Card de {{ pessoa.name }}">
+                </a>
+                <p class="ficha-nota">Disponível no menu do embaixador, em "Baixar meu card".</p>
+                {% else %}
+                <p class="ficha-vazio">Nenhum card enviado. Até lá, o embaixador vê o aviso de que o card está sendo preparado.</p>
+                {% endif %}
+                <div class="ficha-acoes ficha-acoes--card">
+                    <button type="button" class="btn-primary" id="cardEnviar">{{ 'Trocar card' if pessoa.card else 'Enviar card' }}</button>
+                    {% if pessoa.card %}<button type="button" class="btn-secondary" id="cardRemover">Remover</button>{% endif %}
+                </div>
+                <input type="file" id="cardInput" accept="image/png,image/jpeg" hidden>
+                <p class="ficha-nota">PNG ou JPG, até 15 MB.</p>
             </section>
 
             <section class="ficha-cartao ficha-cartao--largo" aria-labelledby="campanhasTitulo">

@@ -2390,3 +2390,59 @@ a.user-name:hover {
         grid-template-columns: 1fr;
     }
 }
+
+/* ---------- Card do embaixador, alteração de dados e configurações ---------- */
+.ficha-alteracao {
+    border-color: color-mix(in srgb, var(--amarelo) 55%, transparent);
+}
+
+.ficha-alteracao .table-container {
+    margin: 14px 0 18px;
+}
+
+.ficha-card {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.ficha-card img {
+    display: block;
+    max-width: 100%;
+    max-height: 320px;
+}
+
+.ficha-acoes--card {
+    margin-top: 14px;
+}
+
+/* Nos cartões, os botões têm a largura do rótulo (nos modais eles dividem a linha) */
+.ficha-cartao .ficha-acoes > * {
+    flex: none;
+}
+
+.ficha-acoes .btn-secondary {
+    width: auto;
+    padding-inline: 20px;
+}
+
+.config-cartao {
+    max-width: 560px;
+}
+
+.config-cartao form {
+    margin-top: 18px;
+}
+
+.form-actions--inicio {
+    justify-content: flex-start;
+}
+
+.form-actions--inicio .btn-primary {
+    flex: none;
+    width: auto;
+    padding-inline: 28px;
+}

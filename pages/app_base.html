@@ -31,6 +31,7 @@
 </head>
 <body class="{% block corpo_classe %}{% endblock %}">
     {% set em_campanhas = request.endpoint in ('campanhas', 'campanha') %}
+    {% set em_metricas = request.endpoint in ('dashboard', 'recadastro') %}
     <div class="tela">
         {% block topo %}
         <header class="topo {% block topo_classe %}{% endblock %}">
@@ -44,16 +45,9 @@
                 {# Foto + nome ao lado do Sair/☰. Em Métricas eles estão na saudação, e de lá "voam" para cá na transição #}
                 {% if embaixador and request.endpoint != 'dashboard' %}{% from '_perfil.html' import perfil %}{{ perfil(embaixador) }}{% endif %}
                 <a href="{{ url_for('logout') }}" class="nav-sair">Sair</a>
-                <details class="menu">
-                    <summary aria-label="Abrir menu">
-                        <img src="{{ url_for('static', filename='img/menu.svg') }}" alt="" width="33" height="33">
-                    </summary>
-                    <nav class="menu-painel" aria-label="Menu">
-                        <a href="{{ url_for('dashboard') }}">Métricas</a>
-                        <a href="{{ url_for('campanhas') }}">Campanhas</a>
-                        <a href="{{ url_for('logout') }}">Sair</a>
-                    </nav>
-                </details>
+                <button type="button" class="menu-abrir" aria-haspopup="dialog" aria-controls="menuLateral" aria-label="Abrir menu">
+                    <img src="{{ url_for('static', filename='img/menu.svg') }}" alt="" width="33" height="33">
+                </button>
             </div>
             <div class="topo-conteudo">{% block topo_conteudo %}{% endblock %}</div>
         </header>
@@ -64,7 +58,7 @@
         </main>
 
         <nav class="nav-inferior" aria-label="Navegação principal">
-            <a href="{{ url_for('dashboard') }}" class="nav-item{% if not em_campanhas %} ativo{% endif %}"{% if not em_campanhas %} aria-current="page"{% endif %}>
+            <a href="{{ url_for('dashboard') }}" class="nav-item{% if em_metricas %} ativo{% endif %}"{% if em_metricas %} aria-current="page"{% endif %}>
                 <span class="nav-icone-metricas" aria-hidden="true"></span>
                 <span class="sr-only">Métricas</span>
             </a>
@@ -78,6 +72,45 @@
             </a>
         </nav>
     </div>
+
+    {# Menu lateral (Figma 94:191). Fora da .tela: abre por cima de tudo, com o resto da página desfocado #}
+    {% if embaixador %}
+    <dialog class="menu-lateral" id="menuLateral" aria-label="Menu">
+        <div class="menu-lateral-topo">
+            <span class="menu-foto">
+                {% if embaixador.foto %}<img src="{{ url_for('minha_foto') }}" alt="" class="menu-foto-pessoa">
+                {% else %}<img src="{{ url_for('static', filename='img/imagem.png') }}" alt="" width="20" height="20">{% endif %}
+            </span>
+            <button type="button" class="menu-fechar" aria-label="Fechar menu">
+                <img src="{{ url_for('static', filename='img/menu-azul.svg') }}" alt="" width="33" height="33">
+            </button>
+        </div>
+        <nav class="menu-lateral-links" aria-label="Menu">
+            {% for endpoint, rotulo in (('dados_pessoais', 'Dados Pessoais'), ('regulamento', 'Regulamento')) %}
+            <a href="{{ url_for(endpoint) }}" class="menu-item"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>
+                <span>{{ rotulo }}</span>
+                <img src="{{ url_for('static', filename='img/seta-menu.svg') }}" alt="" width="9" height="15">
+            </a>
+            {% endfor %}
+            {% set icone_card %}<img src="{{ url_for('static', filename='img/baixar-card.svg') }}" alt="" width="12" height="12">{% endset %}
+            {% if embaixador.card %}
+            <a href="{{ url_for('meu_card') }}" class="menu-card" download>{{ icone_card }}Baixar meu card</a>
+            {% else %}
+            <button type="button" class="menu-card" aria-describedby="menuAviso"
+                    data-aviso="Seu card ainda está sendo preparado pelo time. Quando ficar pronto, é só baixar aqui.">{{ icone_card }}Baixar meu card</button>
+            {% endif %}
+            <p class="menu-aviso" id="menuAviso" role="status"></p>
+            {% if whatsapp_time() %}
+            <a href="{{ whatsapp_time() }}" class="menu-whatsapp" target="_blank" rel="noopener">
+                <img src="{{ url_for('static', filename='img/whatsapp.svg') }}" alt="" width="10" height="10">Conversar com o time
+            </a>
+            {% endif %}
+        </nav>
+        {# Sem Figma: o Sair estava no ☰ antigo e precisa continuar acessível no celular #}
+        <a href="{{ url_for('logout') }}" class="menu-sair">Sair da conta</a>
+        <img src="{{ url_for('static', filename='img/logo-odonto-master.svg') }}" alt="Odonto Master" class="menu-logo" width="68" height="19">
+    </dialog>
+    {% endif %}
 
     <div class="toast" id="toast" role="status" aria-live="polite">{% block toast %}{% endblock %}</div>
     {% block scripts %}{% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'app_base.html' %}
+{% block titulo %}Regulamento{% endblock %}
+{% block corpo_classe %}pagina-regulamento{% endblock %}
+{% block topo_classe %}topo--curto{% endblock %}
+
+{# Sem Figma: o texto inteiro, no mesmo cartão do Recadastro. #}
+{% block conteudo %}
+<h1 class="titulo-pagina">Regulamento</h1>
+<section class="cartao cartao-texto regulamento-completo">
+    <p>{{ regulamento }}</p>
+</section>
+{% endblock %}

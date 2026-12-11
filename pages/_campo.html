@@ -1,0 +1,9 @@
+{# Campo do formulário de cadastro, usado também em Dados Pessoais. valor preenche o input (escapado). #}
+{% macro campo(nome, rotulo, tipo='text', dica='', extra='', largo=true, ajuda=false, valor=none) %}
+<div class="campo{% if largo %} campo--largo{% endif %}">
+    <label for="c-{{ nome }}">{{ rotulo }}{% if dica %} <span class="campo-dica">{{ dica }}</span>{% endif %}:</label>
+    <input id="c-{{ nome }}" name="{{ nome }}" type="{{ tipo }}" aria-describedby="e-{{ nome }}{% if ajuda %} a-{{ nome }}{% endif %}"{% if valor %} value="{{ valor }}"{% endif %} {{ extra|safe }}>
+    <p class="campo-erro" id="e-{{ nome }}"></p>
+    {% if ajuda %}<p class="campo-ajuda" id="a-{{ nome }}" aria-live="polite"></p>{% endif %}
+</div>
+{% endmacro %}

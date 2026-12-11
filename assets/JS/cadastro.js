@@ -1,5 +1,5 @@
-// Cadastro de novo embaixador: envia o formulário e a foto. As regras de validação ficam no servidor;
-// aqui só se mostra o erro que ele devolve, no campo certo.
+// Cadastro de novo embaixador (e Dados Pessoais, que reusa o formulário): envia o formulário e a foto.
+// As regras de validação ficam no servidor; aqui só se mostra o erro que ele devolve, no campo certo.
 (function () {
     const avisar = window.avisar;
 
@@ -12,7 +12,7 @@
             .replace(/(\d)(\d{4})$/, '$1-$2'),
     };
 
-    const form = document.getElementById('cadastroForm');
+    const form = document.getElementById('cadastroForm') || document.getElementById('dadosForm');
     if (form) {
         for (const nome of Object.keys(mascaras)) {
             form.elements[nome].addEventListener('input', (e) => {
@@ -28,7 +28,7 @@
 
         form.elements.cep.addEventListener('input', (e) => buscarCep(e.target.value.replace(/\D/g, '')));
 
-        form.elements.cpf.addEventListener('blur', () => conferirCpf(true));
+        if (form.elements.cpf) form.elements.cpf.addEventListener('blur', () => conferirCpf(true));
     }
 
     // CPF conferido na hora (mesma regra do servidor): ao completar 11 números ou ao sair do campo
@@ -98,7 +98,8 @@
             e.preventDefault();
             const botao = form.querySelector('[type="submit"]');
             const dados = Object.fromEntries(new FormData(form));
-            dados.termos = form.elements.termos.checked;
+            if (form.elements.termos) dados.termos = form.elements.termos.checked;
+            const rotulo = botao.textContent;
 
             botao.disabled = true;
             botao.textContent = 'Enviando…';
@@ -118,7 +119,7 @@
                 avisar('Não foi possível enviar agora. Confira sua conexão e tente de novo.');
             }
             botao.disabled = false;
-            botao.textContent = 'Realizar meu cadastro';
+            botao.textContent = rotulo;
         });
     }
 
@@ -133,7 +134,7 @@
         const campo = nome && form.elements[nome];
         const erro = nome && document.getElementById('e-' + nome);
         if (!campo || !erro) {
-            avisar(mensagem || 'Não foi possível concluir o cadastro.');
+            avisar(mensagem || 'Não foi possível enviar agora.');
             return;
         }
         campo.setAttribute('aria-invalid', 'true');
@@ -171,6 +172,22 @@
             rotulo.textContent = fotoBotao.dataset.enviada ? 'Trocar minha foto' : 'Envie sua melhor foto';
             fotoBotao.disabled = false;
             fotoInput.value = '';
+        });
+    }
+
+    // Dados Pessoais: desistir da alteração que ainda aguarda o time
+    const cancelar = document.getElementById('cancelarAlteracao');
+    if (cancelar) {
+        cancelar.addEventListener('click', async () => {
+            cancelar.disabled = true;
+            try {
+                const r = await fetch(cancelar.dataset.url, { method: 'DELETE' });
+                if (r.ok) return location.reload();
+                avisar((await r.json()).message);
+            } catch {
+                avisar('Não foi possível cancelar agora. Tente de novo.');
+            }
+            cancelar.disabled = false;
         });
     }
 

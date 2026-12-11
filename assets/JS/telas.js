@@ -1,4 +1,4 @@
-// Interações das telas novas: avisos de demonstração, "Ler mais", o menu ☰ e a inscrição em campanha.
+// Interações das telas novas: avisos de demonstração, "Ler mais", o menu lateral e a inscrição em campanha.
 (function () {
     const toast = document.getElementById('toast');
     let timer;
@@ -12,15 +12,37 @@
 
     window.avisar = avisar; // usado também por cadastro.js
 
-    function fecharMenus(exceto) {
-        for (const menu of document.getElementsByClassName('menu')) {
-            if (menu !== exceto) menu.open = false;
+    // Menu lateral (Figma 94:191): dialog modal, então foco preso, Esc e devolução do foco já vêm do navegador.
+    // Fechar espera a animação de saída; com movimento reduzido ela dura ~0 e fecha na hora.
+    const menu = document.getElementById('menuLateral');
+    function fecharMenu() {
+        if (!menu.open || menu.classList.contains('fechando')) return;
+        menu.classList.add('fechando');
+        menu.addEventListener('animationend', () => {
+            menu.classList.remove('fechando');
+            menu.close();
+        }, { once: true });
+    }
+    if (menu) {
+        for (const botao of document.getElementsByClassName('menu-abrir')) {
+            botao.addEventListener('click', () => {
+                menu.querySelector('.menu-aviso').textContent = '';
+                menu.showModal();
+            });
         }
+        menu.querySelector('.menu-fechar').addEventListener('click', fecharMenu);
+        menu.addEventListener('click', (e) => { if (e.target === menu) fecharMenu(); }); // clique no fundo desfocado
+        menu.addEventListener('cancel', (e) => { e.preventDefault(); fecharMenu(); });    // Esc
+        // Voltar pelo navegador restaura a página da memória (bfcache): ela não pode voltar com o menu aberto
+        addEventListener('pagehide', () => { if (menu.open) menu.close(); });
     }
 
     document.addEventListener('click', (e) => {
         const aviso = e.target.closest('[data-aviso]');
-        if (aviso) avisar(aviso.dataset.aviso);
+        // Dentro do menu o toast ficaria atrás do fundo do dialog: o aviso aparece no próprio menu
+        const avisoNoMenu = aviso && aviso.closest('dialog')?.querySelector('.menu-aviso');
+        if (avisoNoMenu) avisoNoMenu.textContent = aviso.dataset.aviso;
+        else if (aviso) avisar(aviso.dataset.aviso);
 
         const lerMais = e.target.closest('.ler-mais');
         if (lerMais) {
@@ -29,8 +51,6 @@
             lerMais.setAttribute('aria-expanded', String(aberto));
             lerMais.textContent = aberto ? '−Ler menos' : '+Ler mais';
         }
-
-        fecharMenus(e.target.closest('.menu'));
     });
 
     // "Ler mais" só aparece quando o texto foi cortado (na coluna larga do desktop ele costuma caber inteiro)
@@ -128,15 +148,5 @@
     // Voltar pelo navegador restaura a lista da memória (bfcache): recarrega para o selo "Solicitado" aparecer
     addEventListener('pageshow', (e) => {
         if (e.persisted && document.body.classList.contains('pagina-campanhas')) location.reload();
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
-        for (const menu of document.getElementsByClassName('menu')) {
-            if (menu.open) {
-                menu.open = false;
-                menu.querySelector('summary').focus();
-            }
-        }
     });
 })();
