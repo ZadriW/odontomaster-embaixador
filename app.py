@@ -39,7 +39,29 @@ def inject_branding():
         'favicon_url': f'{logo_url}?v={version}',
     }
 
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'odonto-master-secret-key-2025-dev-change-in-production')
+def get_secret_key():
+    """Variável de ambiente; senão .secret_key (gerado na 1ª execução, fora do git). Chave fixa no código
+    deixaria qualquer um que leia o repositório forjar a sessão de admin."""
+    if os.environ.get('SECRET_KEY'):
+        return os.environ['SECRET_KEY']
+    arquivo = os.path.join(basedir, '.secret_key')
+    try:
+        with open(arquivo) as f:
+            chave = f.read().strip()
+        if chave:
+            return chave
+    except OSError:
+        pass
+    chave = secrets.token_hex(32)
+    try:
+        with open(arquivo, 'w') as f:
+            f.write(chave)
+        os.chmod(arquivo, 0o600)
+    except OSError:
+        pass  # sem gravar, vale só em memória: os logins caem a cada reinício
+    return chave
+
+app.config['SECRET_KEY'] = get_secret_key()
 app.config['SESSION_TYPE'] = 'filesystem'
 app.config['PERMANENT_SESSION_LIFETIME'] = 3600  # 1 hora
 

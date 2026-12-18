@@ -33,6 +33,9 @@ def executar(sandbox):
     with contextlib.redirect_stdout(sys.stderr):
         import app as m
     from werkzeug.security import generate_password_hash
+    # Chave da sessão: aleatória e guardada fora do git, nunca um texto fixo do código
+    with open(os.path.join(sandbox, '.secret_key')) as f:
+        assert m.app.secret_key == f.read().strip() and len(m.app.secret_key) == 64
 
     with m.app.app_context():
         m.AlteracaoDados.query.delete()
