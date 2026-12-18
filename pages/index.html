@@ -24,7 +24,7 @@
 
 <section class="progress-section meta" aria-label="Sua meta">
     <div class="meta-linha">
-        <span>Sua meta</span>
+        <span>Sua meta: <span class="meta-valor">R$ {{ ("{:,.0f}" if user.goal == user.goal|round(0) else "{:,.2f}").format(user.goal).replace(",", "X").replace(".", ",").replace("X", ".") }}</span></span>
         <span id="progressPercent">0%</span>
     </div>
     <div class="meta-trilho">

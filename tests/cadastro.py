@@ -121,13 +121,20 @@ def executar(sandbox):
     assert emb.post('/login', json={'cpf': cpf_novo, 'password': 'senha-maria'}).get_json()['success']
     r = emb.get('/minha-foto')
     assert r.status_code == 200 and r.data == PNG and 'no-cache' in r.headers['Cache-Control']
+    def pausada(valor):  # o Recadastro só aparece para quem deve resposta; pausada é o jeito mais curto
+        with m.app.app_context():
+            m.User.query.filter_by(cpf=cpf_novo).one().ativo = not valor
+            m.db.session.commit()
     for url in ('/dashboard', '/recadastro', '/campanhas'):
+        pausada(url == '/recadastro')
         html = emb.get(url).get_data(as_text=True)
         assert 'class="perfil' in html and '>Maria Silva</strong>' in html and 'src="/minha-foto"' in html, url
         # Um perfil por página (nome único na transição): saudação grande em Métricas, chip na barra nas demais
         assert html.count('<div class="perfil') == 1, (url, html.count('<div class="perfil'))
         assert ('perfil--grande' in html) == (url == '/dashboard'), url
+    pausada(True)
     assert 'class="saudacao">Olá, <strong>Maria Silva</strong>' in emb.get('/recadastro').get_data(as_text=True)
+    pausada(False)
     assert 'transicoes.css' in emb.get('/campanhas').get_data(as_text=True)
     assert 'transicoes.css' not in c.get('/cadastro').get_data(as_text=True)  # cadastro não anima
 

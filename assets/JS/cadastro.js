@@ -1,4 +1,4 @@
-// Cadastro de novo embaixador (e Dados Pessoais, que reusa o formulário): envia o formulário e a foto.
+// Cadastro de novo embaixador (e Dados Pessoais e Recadastro, que reusam o formulário): envia o formulário e a foto.
 // As regras de validação ficam no servidor; aqui só se mostra o erro que ele devolve, no campo certo.
 (function () {
     const avisar = window.avisar;
@@ -12,7 +12,8 @@
             .replace(/(\d)(\d{4})$/, '$1-$2'),
     };
 
-    const form = document.getElementById('cadastroForm') || document.getElementById('dadosForm');
+    const form = document.getElementById('cadastroForm') || document.getElementById('dadosForm')
+        || document.getElementById('recadastroForm');
     if (form) {
         for (const nome of Object.keys(mascaras)) {
             form.elements[nome].addEventListener('input', (e) => {
@@ -110,7 +111,7 @@
                     body: JSON.stringify(dados),
                 });
                 const json = await resposta.json();
-                if (json.success) {
+                if (json.success || json.redirect) { // redirect sem success: recadastro já respondido
                     window.location.href = json.redirect;
                     return;
                 }

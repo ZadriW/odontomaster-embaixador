@@ -125,10 +125,12 @@ def admin_campanhas(m, embaixador, cpf, c1, c2, c3, c4):
     # Criar: validação
     base = {'titulo': 'Semana do Sorriso', 'resumo': 'Mostre seu kit', 'premio': 'Kit Clínico',
             'tarefa': '1 Reels', 'descricao': 'Regras.', 'rede': 'instagram',
-            'inicio': '2030-01-10', 'fim': '2030-01-20'}
+            'inicio': '2030-01-10', 'fim': '2030-01-20', 'vagas': 10}
     for ruim, trecho in (({**base, 'titulo': ' '}, 'título'), ({**base, 'fim': '2030-01-01'}, 'fim'),
                          ({**base, 'inicio': '10/01/2030'}, 'início'), ({**base, 'rede': 'tiktok'}, 'Rede'),
-                         ({**base, 'resumo': 'x' * 121}, '120')):
+                         ({**base, 'resumo': 'x' * 121}, '120'),
+                         ({**base, 'vagas': 0}, 'vagas'), ({**base, 'vagas': 'dez'}, 'vagas'),
+                         ({k: v for k, v in base.items() if k != 'vagas'}, 'vagas')):
         r = adm.post('/admin/api/campanhas', json=ruim)
         assert r.status_code == 400 and trecho in r.get_json()['message'], (ruim, r.get_json())
     assert adm.post('/admin/api/campanhas', data='x').status_code == 400  # sem JSON
@@ -172,6 +174,7 @@ def admin_campanhas(m, embaixador, cpf, c1, c2, c3, c4):
 
     admin_busca(m, adm, anonimo, cpf)
     novo_embaixador_em_campanha(m, adm, c1, c4)
+    lotacao(m, adm, embaixador, user_id, base)
 
     # Excluir campanha leva as inscrições junto
     assert adm.delete(f'/admin/api/campanhas/{c4}').get_json()['success']
@@ -219,7 +222,8 @@ def video_campanha(m, embaixador, adm, c1, c2, c4, inscricao_id):
 
     html = embaixador.get(f'/campanhas/{c1}').get_data(as_text=True)
     assert 'Obrigada por participar!' in html and 'campanha--obrigada' in html and 'chip--participando' in html
-    assert 'Enviar outro vídeo' in html and 'Sobre a campanha' not in html
+    # Figma 94:7: o texto da campanha fica, mas sem o título 'Sobre a campanha' visível
+    assert 'Enviar outro vídeo' in html and 'id="sobreTexto"' in html and 'id="sobreTitulo"' not in html
 
     # Admin vê e baixa; anônimo não
     insc = adm.get(f'/admin/api/campanhas/{c1}/inscricoes').get_json()[0]
@@ -252,6 +256,49 @@ def video_campanha(m, embaixador, adm, c1, c2, c4, inscricao_id):
     assert minhas.index(f'/campanhas/{c1}"') < minhas.index(f'/campanhas/{c4}"')  # abertas antes das encerradas
     with m.app.app_context():  # o arquivo não existe: não deixar o resto do teste tentar apagá-lo
         m.InscricaoCampanha.query.filter_by(user_id=user_id, campanha_id=c4).one().video = None
+        m.db.session.commit()
+
+
+def lotacao(m, adm, embaixador, user_id, base):
+    """Vagas: o chip mostra quantas restam; só aprovados ocupam vaga; lotada barra novos pedidos e aprovações."""
+    from werkzeug.security import generate_password_hash
+    hoje = m.hoje_brasil().isoformat()
+    cid = adm.post('/admin/api/campanhas', json={**base, 'inicio': hoje, 'fim': hoje, 'vagas': 1}).get_json()['campanha']['id']
+    assert '1<span class="sr-only"> vaga restante</span>' in cartao(embaixador, cid)
+    with m.app.app_context():
+        outro = m.User(name='Outra Vaga', cpf=cpf_valido_livre(m, 500000301), password=generate_password_hash('x'),
+                       coupon='VAGATESTE01')
+        m.db.session.add(outro)
+        m.db.session.add(m.InscricaoCampanha(user_id=user_id, campanha_id=cid))  # pedido pendente não ocupa vaga
+        m.db.session.commit()
+        outro_id = outro.id
+    assert '1<span class="sr-only">' in cartao(embaixador, cid)
+    assert adm.post(f'/admin/api/campanhas/{cid}/inscricoes', json={'user_id': outro_id}).get_json()['success']
+
+    assert 'Lotada' in cartao(embaixador, cid)
+    pendente = next(i for i in adm.get(f'/admin/api/campanhas/{cid}/inscricoes').get_json() if i['user_id'] == user_id)
+    assert adm.put(f'/admin/api/inscricoes/{pendente["id"]}', json={'status': 'aprovado'}).status_code == 409
+    assert adm.post(f'/admin/api/campanhas/{cid}/inscricoes', json={'user_id': user_id}).status_code == 409
+    assert adm.post(f'/admin/api/campanhas/{cid}/inscricoes', json={'user_id': outro_id}).get_json()['success']  # já aprovado
+    assert f'<option value="{cid}">' not in adm.get('/admin/dashboard').get_data(as_text=True)
+    adm.delete(f'/admin/api/inscricoes/{pendente["id"]}')
+    html = embaixador.get(f'/campanhas/{cid}').get_data(as_text=True)
+    assert 'Vagas esgotadas' in html and 'queroParticipar' not in html
+    assert embaixador.post(f'/campanhas/{cid}/inscricao', json={}).status_code == 409
+
+    editar = {**base, 'inicio': hoje, 'fim': hoje}
+    r = adm.put(f'/admin/api/campanhas/{cid}', json={**editar, 'vagas': 0})
+    assert r.status_code == 400
+    assert adm.put(f'/admin/api/campanhas/{cid}', json={**editar, 'vagas': 2}).get_json()['campanha']['vagas'] == 2
+    assert embaixador.post(f'/campanhas/{cid}/inscricao', json={}).get_json()['success']  # abriu vaga
+    with m.app.app_context():
+        assert m.db.session.get(m.Campanha, cid).vagas_restantes == 1
+    adm.post(f'/admin/api/campanhas/{cid}/inscricoes', json={'user_id': user_id})  # admin aprova o pedido: lota de novo
+    r = adm.put(f'/admin/api/campanhas/{cid}', json={**editar, 'vagas': 1})
+    assert r.status_code == 400 and 'Já há 2 aprovados' in r.get_json()['message'], r.get_json()
+    assert adm.delete(f'/admin/api/campanhas/{cid}').get_json()['success']
+    with m.app.app_context():
+        m.db.session.delete(m.db.session.get(m.User, outro_id))
         m.db.session.commit()
 
 

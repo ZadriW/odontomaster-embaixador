@@ -57,7 +57,7 @@ def executar(sandbox):
         m.db.session.add(m.Admin(username='contrato_admin', email='contrato@teste.local',
                                  password=generate_password_hash('senha-contrato'), name='Contrato'))
         m.db.session.add(m.User(name='Luana Contrato', cpf=cpf_user, password=generate_password_hash('senha-contrato'),
-                                coupon='CONTRATO01', total_sales=55000.0, total_lists=3, goal=100000.0))
+                                coupon='CONTRATO01', total_sales=55000.0, total_lists=3))
         m.db.session.commit()
         cpf_novo = cpf_valido_livre(m, 200000001)
 

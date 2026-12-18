@@ -17,6 +17,7 @@
     <link rel="icon" type="image/png" href="{{ favicon_url }}">
     <link rel="apple-touch-icon" href="{{ favicon_url }}">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    {% include 'admin/_tema.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/tokens.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/rolagem.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/admin/admin.css') }}">
@@ -28,11 +29,6 @@
     <main class="main-content" id="ficha" data-id="{{ pessoa.id }}" data-tipo="{{ 'pedido' if e_pedido else 'embaixador' }}">
         <header class="content-header">
             <div class="header-left">
-                <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                </button>
                 <div>
                     <a class="ficha-voltar" href="{{ url_for('admin_embaixadores') }}{% if e_pedido %}?aba=pedidos{% endif %}">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -68,6 +64,7 @@
                     {% else %}
                     <span class="coupon-badge" title="Cupom">{{ pessoa.coupon }}</span>
                     {% if not pessoa.foto %}<span class="situacao-badge situacao--encerrada">Sem foto</span>{% endif %}
+                    {% if not pessoa.ativo %}<span class="situacao-badge inscricao--recusado">Inativo</span>{% endif %}
                     {% endif %}
                 </div>
             </div>
@@ -155,6 +152,33 @@
             </section>
 
             {% if not e_pedido %}
+            {# Recadastro do semestre: situação, respostas (com o que mudou nos dados) e inativar/reativar à mão #}
+            <section class="ficha-cartao" aria-labelledby="recadastroTitulo">
+                <h3 id="recadastroTitulo">Recadastro
+                    <span class="situacao-badge {{ 'situacao--ativa' if pessoa.ativo else 'inscricao--recusado' }}">{{ 'Ativo' if pessoa.ativo else 'Inativo' }}</span>
+                </h3>
+                {% if respostas %}
+                <ul class="recadastro-respostas">
+                    {% for r in respostas %}
+                    <li>
+                        <strong>{{ 'Confirmou' if r.resposta == 'continuar' else 'Pausou' }}</strong>
+                        {{ ('no recadastro ' ~ r.periodo.nome) if r.periodo else 'fora de um período' }} · {{ r.created_at|data_hora }}
+                        {% if r.linhas %}
+                        <ul>{% for rotulo, par in r.linhas.items() %}<li>{{ rotulo }}: {{ par[0] or '(vazio)' }} → {{ par[1] or '(vazio)' }}</li>{% endfor %}</ul>
+                        {% elif r.resposta == 'continuar' %}<span class="ficha-vazio">Dados confirmados sem mudança.</span>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="ficha-vazio">Ainda não respondeu nenhum recadastro.</p>
+                {% endif %}
+                <p class="ficha-nota">{{ 'Inativo sai do ranking e, no app, só vê o Recadastro para voltar.' if pessoa.ativo else 'Ao reativar, volta ao ranking e às campanhas na hora.' }}</p>
+                <div class="ficha-acoes ficha-acoes--card">
+                    <button type="button" class="{{ 'btn-secondary' if pessoa.ativo else 'btn-primary' }}" id="ativoBtn"
+                            data-ativo="{{ 'false' if pessoa.ativo else 'true' }}">{{ 'Inativar' if pessoa.ativo else 'Reativar' }}</button>
+                </div>
+            </section>
+
             {% set progresso = (pessoa.total_sales / pessoa.goal * 100) if pessoa.goal else 0 %}
             <section class="ficha-cartao" aria-labelledby="desempenhoTitulo">
                 <h3 id="desempenhoTitulo">Desempenho</h3>

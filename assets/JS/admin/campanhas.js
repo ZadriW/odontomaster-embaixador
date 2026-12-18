@@ -102,7 +102,7 @@
             <td class="periodo">${dataBR(c.inicio)}<br>até ${dataBR(c.fim)}</td>
             <td><span class="coupon-badge premio-badge">${esc(c.premio)}</span></td>
             <td><div class="participantes-cell">
-                <span class="lists-value">${c.aprovados}</span>${aguardando}
+                <span class="lists-value">${c.aprovados}${c.vagas ? ` / ${c.vagas}` : ''}</span>${aguardando}
             </div></td>
             <td><span class="situacao-badge situacao--${c.situacao}">${SITUACAO[c.situacao]}</span></td>
             <td><div class="action-buttons">
@@ -167,6 +167,7 @@
         form.elements.id.value = c ? c.id : '';
         if (c) {
             ['titulo', 'resumo', 'premio', 'tarefa', 'descricao', 'inicio', 'fim'].forEach((k) => { form.elements[k].value = c[k]; });
+            form.elements.vagas.value = c.vagas ?? '';
             form.elements.rede.value = c.rede || '';
         } else {
             form.elements.inicio.value = hojeISO();

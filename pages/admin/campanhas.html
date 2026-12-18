@@ -7,6 +7,7 @@
     <link rel="icon" type="image/png" href="{{ favicon_url }}">
     <link rel="apple-touch-icon" href="{{ favicon_url }}">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    {% include 'admin/_tema.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/tokens.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/rolagem.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/admin/admin.css') }}">
@@ -18,11 +19,6 @@
     <main class="main-content">
         <header class="content-header">
             <div class="header-left">
-                <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                </button>
                 <div>
                     <h1>Campanhas</h1>
                     <p>Crie campanhas e decida quem participa</p>
@@ -177,6 +173,11 @@
                             <label for="campFim">Fim</label>
                             <div class="input-wrapper sem-icone"><input type="date" id="campFim" name="fim" class="filter-date-input" required></div>
                         </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="campVagas">Vagas</label>
+                        <div class="input-wrapper sem-icone"><input type="number" id="campVagas" name="vagas" min="1" max="9999" step="1" inputmode="numeric" placeholder="Ex: 10" required aria-describedby="campVagasDica"></div>
+                        <span class="input-hint" id="campVagasDica">Quantos embaixadores podem ser aprovados. O cartão mostra as vagas restantes; ao chegar a zero, a campanha lota.</span>
                     </div>
                     <span class="input-hint form-hint-topo">Antes do início a campanha fica pendente; depois do fim, encerrada. Só as ativas aparecem para os embaixadores.</span>
                     <div class="form-group">

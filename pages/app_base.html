@@ -38,7 +38,8 @@
             <div class="topo-barra">
                 <img src="{{ url_for('static', filename='img/logo-embaixa-master.svg') }}" alt="Embaixa Master" class="logo-topo" width="80" height="44">
                 {# Desktop: a faixa azul leva a navegação no lugar do ☰ e da barra inferior #}
-                <nav class="nav-topo" aria-label="Navegação principal">
+                {# bloqueado = deve o Recadastro: Métricas e Campanhas levariam de volta para ele #}
+                <nav class="nav-topo" aria-label="Navegação principal"{% if bloqueado %} hidden{% endif %}>
                     <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} class="ativo" aria-current="page"{% endif %}>Métricas</a>
                     <a href="{{ url_for('campanhas') }}"{% if em_campanhas %} class="ativo" aria-current="page"{% endif %}>Campanhas</a>
                 </nav>
@@ -57,7 +58,7 @@
             {% block conteudo %}{% endblock %}
         </main>
 
-        <nav class="nav-inferior" aria-label="Navegação principal">
+        <nav class="nav-inferior" aria-label="Navegação principal"{% if bloqueado %} hidden{% endif %}>
             <a href="{{ url_for('dashboard') }}" class="nav-item{% if em_metricas %} ativo{% endif %}"{% if em_metricas %} aria-current="page"{% endif %}>
                 <span class="nav-icone-metricas" aria-hidden="true"></span>
                 <span class="sr-only">Métricas</span>
@@ -89,14 +90,15 @@
             </button>
         </div>
         <nav class="menu-lateral-links" aria-label="Menu">
-            {% for endpoint, rotulo in (('dados_pessoais', 'Dados Pessoais'), ('regulamento', 'Regulamento')) %}
+            {% for endpoint, rotulo in ((('regulamento', 'Regulamento'),) if bloqueado else (('dados_pessoais', 'Dados Pessoais'), ('regulamento', 'Regulamento'))) %}
             <a href="{{ url_for(endpoint) }}" class="menu-item"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>
                 <span>{{ rotulo }}</span>
                 <img src="{{ url_for('static', filename='img/seta-menu.svg') }}" alt="" width="9" height="15">
             </a>
             {% endfor %}
             {% set icone_card %}<img src="{{ url_for('static', filename='img/baixar-card.svg') }}" alt="" width="12" height="12">{% endset %}
-            {% if embaixador.card %}
+            {% if bloqueado %}
+            {% elif embaixador.card %}
             <a href="{{ url_for('meu_card') }}" class="menu-card" download>{{ icone_card }}Baixar meu card</a>
             {% else %}
             <button type="button" class="menu-card" aria-describedby="menuAviso"

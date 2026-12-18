@@ -44,7 +44,7 @@ def executar(sandbox):
                                  password=generate_password_hash('senha-admin'), name='Emb'))
         legado_cpf = cpf_valido_livre(m, 600000001)
         m.db.session.add(m.User(name='Legado Sem Pedido', cpf=legado_cpf, password=generate_password_hash('x'),
-                                coupon='LEGADO01', total_sales=1000.0, goal=2000.0))
+                                coupon='LEGADO01', total_sales=1000.0))
         m.db.session.commit()
         legado = m.User.query.filter_by(cpf=legado_cpf).one().id
         cpf_carla = cpf_valido_livre(m, 600000100).replace('.', '').replace('-', '')
@@ -104,7 +104,7 @@ def executar(sandbox):
 
     # Embaixador antigo, criado direto pelo admin: ficha mostra "Não informado" e o admin completa
     html = adm.get(f'/admin/embaixadores/{legado}').get_data(as_text=True)
-    assert 'Criado pelo admin' in html and 'Não informado' in html and 'R$ 1.000,00' in html and '50.0%' in html
+    assert 'Criado pelo admin' in html and 'Não informado' in html and 'R$ 1.000,00' in html and '2.0%' in html and 'R$ 50.000,00' in html  # meta única de Configurações
     assert adm.get(f'/admin/embaixadores/{legado}/foto').status_code == 404
     editar = lambda corpo, **kw: adm.put(f'/admin/api/embaixadores/{legado}', json=corpo, **kw)
     assert adm.put(f'/admin/api/embaixadores/{legado}', data='x').status_code == 415

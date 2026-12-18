@@ -25,6 +25,8 @@
     --cinza-claro: #D9D9D9;     /* trilho da barra de meta */
     --cartao: #EAEAF2;          /* rgba(217,217,217,.34) do Figma, já composto sobre --lilas */
     --admin-texto-2: #8C95C0;   /* texto secundário sobre o marinho (6.9:1) */
+    --admin-texto-2-claro: #545B80;   /* admin claro: texto secundário (6.6:1 sobre branco, 6.0:1 sobre --lilas) */
+    --admin-borda-campo-claro: #777FA8; /* admin claro: borda de campo (3.9:1 sobre branco) */
 
     /* Semânticas */
     --sucesso: #10B981;

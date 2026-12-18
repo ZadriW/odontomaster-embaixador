@@ -9,17 +9,111 @@
     display: none !important;
 }
 
-/* Barras de rolagem (regras em rolagem.css): tons do marinho, ≥ 3:1 sobre o fundo */
+/* ==================== TEMAS ====================
+   Escuro é o padrão. O claro vale com <html data-tema="claro"> (admin/_tema.html guarda a escolha).
+   As regras abaixo só usam estes papéis; trocar de tema remapeia os papéis, não as regras. */
 :root {
-    --rolagem-polegar: color-mix(in srgb, var(--admin-texto-2) 65%, var(--marinho-800));
+    color-scheme: dark;
+    --adm-base: var(--marinho);              /* superfícies: campos, toasts, linhas internas */
+    --adm-base-800: var(--marinho-800);      /* cartões e modais */
+    --adm-base-900: var(--marinho-900);      /* fundo mais profundo */
+    --adm-texto: var(--branco);
+    --adm-texto-suave: var(--lilas);         /* rótulos e botões secundários */
+    --adm-destaque: var(--amarelo);          /* cupom, pendente, vídeo */
+    --adm-positivo: var(--sucesso);
+    --adm-positivo-claro: var(--sucesso-claro);
+    --adm-negativo: var(--erro);
+    --adm-negativo-claro: color-mix(in srgb, var(--erro) 70%, var(--branco)); /* vermelho puro sobre o marinho ficava perto de 4.5:1 */
+    --adm-foco: var(--amarelo);
+    --adm-link-hover: var(--azul-200);
+    --adm-borda-campo: color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
+    --adm-sombra-cor: var(--preto);
+    --adm-veu: color-mix(in srgb, var(--preto) 80%, transparent);
+
+    /* Barras de rolagem (regras em rolagem.css): tons do marinho, ≥ 3:1 sobre o fundo */
+    --rolagem-polegar: color-mix(in srgb, var(--admin-texto-2) 65%, var(--adm-base-800));
     --rolagem-polegar-hover: var(--admin-texto-2);
+}
+
+/* Claro: o lilás e o branco do app do embaixador, texto em marinho, ação em azul.
+   O amarelo não serve como texto sobre branco (1.2:1): vira preenchimento, e o texto de destaque vai para o ouro escuro. */
+:root[data-tema="claro"] {
+    color-scheme: light;
+    --adm-base: var(--branco);
+    --adm-base-800: var(--branco);
+    --adm-base-900: var(--lilas);
+    --adm-texto: var(--marinho);                        /* 18:1 sobre --lilas */
+    --adm-texto-suave: var(--azul-noite);               /* 14:1 */
+    --admin-texto-2: var(--admin-texto-2-claro);        /* 6.0:1 */
+    --adm-destaque: var(--ouro-escuro);                 /* 5.2:1 sobre o chip amarelo */
+    --adm-positivo: color-mix(in srgb, var(--sucesso-escuro) 80%, var(--preto)); /* 4.8:1 sobre o chip verde */
+    --adm-positivo-claro: var(--adm-positivo);
+    --adm-negativo: var(--erro-texto);                  /* 5.2:1 sobre o chip vermelho */
+    --adm-negativo-claro: var(--erro-texto);
+    --adm-foco: var(--azul);
+    --adm-link-hover: var(--azul-noite);
+    --adm-borda-campo: var(--admin-borda-campo-claro);  /* 3.9:1: o campo precisa se ver sobre o cartão branco */
+    --adm-sombra-cor: color-mix(in srgb, var(--marinho) 35%, transparent);
+    --adm-veu: color-mix(in srgb, var(--marinho) 45%, transparent);
+    --rolagem-polegar: color-mix(in srgb, var(--azul) 60%, var(--lilas));  /* 3.3:1, o mesmo do app */
+    --rolagem-polegar-hover: var(--azul);
+}
+
+/* Onde a troca de papéis não basta: o fundo da página, a lateral e o que era um recuo escuro dentro do cartão */
+[data-tema="claro"] body {
+    background: var(--lilas);
+}
+
+[data-tema="claro"] .sidebar {
+    background: var(--branco);
+}
+
+/* ícone branco sobre o cinza translúcido dava 1.6:1 no claro; com o cinza cheio, 6.6:1 */
+[data-tema="claro"] .stat-icon.encerradas {
+    background: var(--admin-texto-2);
+}
+
+[data-tema="claro"] .user-preview,
+[data-tema="claro"] .participante {
+    background: var(--lilas);
+}
+
+[data-tema="claro"] .history-table-container {
+    background: var(--branco);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--adm-sombra-cor) 40%, transparent);
+}
+
+[data-tema="claro"] .history-table thead {
+    background: var(--lilas);
+}
+
+[data-tema="claro"] .history-table tbody tr:nth-child(odd) {
+    background: var(--branco);
+}
+
+[data-tema="claro"] .history-table tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--lilas) 60%, var(--branco));
+}
+
+[data-tema="claro"] .history-table tbody tr:hover {
+    background: color-mix(in srgb, var(--azul) 8%, var(--branco));
+}
+
+[data-tema="claro"] .history-table td {
+    border-top-color: color-mix(in srgb, var(--admin-texto-2) 12%, transparent);
+}
+
+/* Os ícones nativos já seguem o color-scheme; o invert do escuro os apagaria */
+[data-tema="claro"] .filter-date-input::-webkit-calendar-picker-indicator,
+[data-tema="claro"] .busca-global input::-webkit-search-cancel-button {
+    filter: none;
 }
 
 body {
     font-family: 'Poppins', sans-serif;
-    background: linear-gradient(135deg, var(--marinho-900) 0%, var(--marinho) 50%, var(--marinho-800) 100%);
+    background: linear-gradient(135deg, var(--adm-base-900) 0%, var(--adm-base) 50%, var(--adm-base-800) 100%);
     min-height: 100vh;
-    color: var(--branco);
+    color: var(--adm-texto);
     overflow-x: hidden;
 }
 
@@ -80,12 +174,12 @@ body {
 
 .auth-card {
     width: 100%;
-    background: linear-gradient(145deg, color-mix(in srgb, var(--marinho-800) 90%, transparent), color-mix(in srgb, var(--marinho) 95%, transparent));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--adm-base-800) 90%, transparent), color-mix(in srgb, var(--adm-base) 95%, transparent));
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
     border-radius: 24px;
     padding: 35px;
     backdrop-filter: blur(20px);
-    box-shadow: 0 25px 50px color-mix(in srgb, var(--preto) 30%, transparent);
+    box-shadow: 0 25px 50px color-mix(in srgb, var(--adm-sombra-cor) 30%, transparent);
 }
 
 .form-header {
@@ -114,7 +208,7 @@ body {
 .form-header h2 {
     font-size: 1.5rem;
     font-weight: 700;
-    color: var(--branco);
+    color: var(--adm-texto);
     margin-bottom: 8px;
 }
 
@@ -132,7 +226,7 @@ body {
     display: block;
     font-size: var(--fs-rotulo);
     font-weight: 500;
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
     margin-bottom: 8px;
 }
 
@@ -164,10 +258,10 @@ body {
 .input-wrapper input {
     width: 100%;
     padding: 15px 15px 15px 50px;
-    background: color-mix(in srgb, var(--marinho) 80%, transparent);
-    border: 2px solid color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
+    background: color-mix(in srgb, var(--adm-base) 80%, transparent);
+    border: 2px solid var(--adm-borda-campo);
     border-radius: 12px;
-    color: var(--branco);
+    color: var(--adm-texto);
     font-family: 'Poppins', sans-serif;
     font-size: 0.95rem;
     transition: all 0.3s ease;
@@ -230,7 +324,7 @@ body {
 }
 
 .toggle-password:hover svg {
-    color: var(--azul-200);
+    color: var(--adm-link-hover);
 }
 
 .toggle-password .hidden {
@@ -310,7 +404,7 @@ body {
 }
 
 .back-link:hover {
-    color: var(--azul-200);
+    color: var(--adm-link-hover);
 }
 
 .back-link svg {
@@ -329,7 +423,7 @@ body {
 }
 
 .login-footer a {
-    color: var(--azul-200);
+    color: var(--adm-link-hover);
     text-decoration: none;
 }
 
@@ -342,10 +436,11 @@ body {
     top: 0;
     width: var(--sidebar-width);
     height: 100vh;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--marinho) 98%, transparent), color-mix(in srgb, var(--marinho-900) 98%, transparent));
+    background: linear-gradient(180deg, color-mix(in srgb, var(--adm-base) 98%, transparent), color-mix(in srgb, var(--adm-base-900) 98%, transparent));
     border-right: 1px solid color-mix(in srgb, var(--admin-texto-2) 15%, transparent);
     display: flex;
     flex-direction: column;
+    overflow-y: auto; /* telas baixas: o rodapé (tema e Sair) continua alcançável */
     z-index: 100;
     transition: transform 0.3s ease;
 }
@@ -398,7 +493,7 @@ body {
 
 .nav-item:hover {
     background: color-mix(in srgb, var(--admin-texto-2) 10%, transparent);
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .nav-item.active {
@@ -453,7 +548,7 @@ body {
 .admin-name {
     font-size: 0.9rem;
     font-weight: 600;
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .admin-role {
@@ -469,7 +564,7 @@ body {
     background: color-mix(in srgb, var(--erro) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--erro) 20%, transparent);
     border-radius: 10px;
-    color: var(--erro);
+    color: var(--adm-negativo);
     text-decoration: none;
     font-size: 0.9rem;
     font-weight: 500;
@@ -486,16 +581,97 @@ body {
     height: 20px;
 }
 
+/* Interruptor de tema (admin/_tema.html): mesmo desenho dos itens do menu, com trilho à direita */
+.tema-alternar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: 10px;
+    padding: 10px 15px;
+    background: none;
+    border: 1px solid color-mix(in srgb, var(--admin-texto-2) 25%, transparent);
+    border-radius: 10px;
+    color: var(--adm-texto-suave);
+    font: 500 0.9rem 'Poppins', sans-serif;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.16s ease-out;
+}
+
+.tema-alternar svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+}
+
+.tema-alternar > span:not(.tema-trilho) {
+    flex: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .tema-alternar:hover {
+        background: color-mix(in srgb, var(--admin-texto-2) 10%, transparent);
+    }
+}
+
+.tema-alternar:active {
+    transform: scale(0.97);
+}
+
+.tema-alternar:focus-visible {
+    outline: 2px solid var(--adm-foco);
+    outline-offset: 2px;
+}
+
+/* Trilho e botão com 3:1 nos dois temas: a borda e o botão usam o texto secundário */
+.tema-trilho {
+    position: relative;
+    flex-shrink: 0;
+    width: 36px;
+    height: 20px;
+    border: 2px solid var(--admin-texto-2);
+    border-radius: var(--raio-pilula);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.tema-trilho::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--admin-texto-2);
+    transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.2s ease;
+}
+
+.tema-alternar[aria-checked="true"] .tema-trilho {
+    background: var(--azul);
+    border-color: var(--azul);
+}
+
+.tema-alternar[aria-checked="true"] .tema-trilho::after {
+    background: var(--branco);
+    transform: translateX(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tema-alternar,
+    .tema-trilho,
+    .tema-trilho::after {
+        transition: none;
+    }
+}
+
 /* Main Content */
 .main-content {
     margin-left: var(--sidebar-width);
     min-height: 100vh;
     padding: 30px;
     transition: margin-left 0.3s ease;
-}
-
-.main-content.expanded {
-    margin-left: 0;
 }
 
 .content-header {
@@ -513,25 +689,10 @@ body {
     gap: 15px;
 }
 
-.menu-toggle {
-    display: none;
-    background: color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
-    border: none;
-    border-radius: 10px;
-    padding: 10px;
-    cursor: pointer;
-    color: var(--branco);
-}
-
-.menu-toggle svg {
-    width: 24px;
-    height: 24px;
-}
-
 .content-header h1 {
     font-size: 1.8rem;
     font-weight: 700;
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .content-header p {
@@ -558,10 +719,10 @@ body {
 .search-box input {
     width: 100%;
     padding: 12px 15px 12px 45px;
-    background: color-mix(in srgb, var(--marinho) 80%, transparent);
-    border: 1px solid color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
+    background: color-mix(in srgb, var(--adm-base) 80%, transparent);
+    border: 1px solid var(--adm-borda-campo);
     border-radius: 12px;
-    color: var(--branco);
+    color: var(--adm-texto);
     font-family: 'Poppins', sans-serif;
     font-size: 0.9rem;
 }
@@ -584,7 +745,7 @@ body {
 }
 
 .stat-card {
-    background: linear-gradient(145deg, color-mix(in srgb, var(--marinho-800) 80%, transparent), color-mix(in srgb, var(--marinho) 90%, transparent));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--adm-base-800) 80%, transparent), color-mix(in srgb, var(--adm-base) 90%, transparent));
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 15%, transparent);
     border-radius: 20px;
     padding: 25px;
@@ -596,7 +757,7 @@ body {
 
 .stat-card:hover {
     transform: translateY(-5px);
-    box-shadow: 0 15px 40px color-mix(in srgb, var(--preto) 30%, transparent);
+    box-shadow: 0 15px 40px color-mix(in srgb, var(--adm-sombra-cor) 30%, transparent);
 }
 
 .stat-icon {
@@ -639,7 +800,7 @@ body {
 .stat-value {
     font-size: 1.8rem;
     font-weight: 700;
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .stat-label {
@@ -650,7 +811,7 @@ body {
 
 /* Table Section */
 .table-section {
-    background: linear-gradient(145deg, color-mix(in srgb, var(--marinho-800) 80%, transparent), color-mix(in srgb, var(--marinho) 90%, transparent));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--adm-base-800) 80%, transparent), color-mix(in srgb, var(--adm-base) 90%, transparent));
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 15%, transparent);
     border-radius: 20px;
     padding: 25px;
@@ -666,7 +827,7 @@ body {
 .table-header h2 {
     font-size: 1.3rem;
     font-weight: 600;
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .header-buttons {
@@ -685,7 +846,7 @@ body {
     background: color-mix(in srgb, var(--azul) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--azul-logo) 35%, transparent);
     border-radius: 10px;
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
     font-family: 'Poppins', sans-serif;
     font-size: var(--fs-rotulo);
     font-weight: 500;
@@ -698,7 +859,7 @@ body {
 .filter-btn.is-active {
     background: color-mix(in srgb, var(--azul) 22%, transparent);
     border-color: color-mix(in srgb, var(--azul-logo) 55%, transparent);
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .filter-btn svg {
@@ -722,8 +883,8 @@ body {
     padding: 10px 16px;
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 25%, transparent);
     border-radius: 10px;
-    background: color-mix(in srgb, var(--marinho) 55%, transparent);
-    color: var(--lilas);
+    background: color-mix(in srgb, var(--adm-base) 55%, transparent);
+    color: var(--adm-texto-suave);
     font-family: 'Poppins', sans-serif;
     font-size: var(--fs-rotulo);
     text-align: left;
@@ -733,13 +894,13 @@ body {
 
 .filter-option:hover {
     background: color-mix(in srgb, var(--azul-logo) 12%, transparent);
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .filter-option.is-active {
     background: color-mix(in srgb, var(--azul) 25%, transparent);
     border-color: color-mix(in srgb, var(--azul-logo) 55%, transparent);
-    color: var(--branco);
+    color: var(--adm-texto);
     font-weight: 600;
 }
 
@@ -767,7 +928,7 @@ body {
 }
 
 .filter-preset-btn:hover {
-    color: var(--azul-200);
+    color: var(--adm-link-hover);
     text-decoration: underline;
 }
 
@@ -786,7 +947,6 @@ body {
 }
 
 .filter-date-input {
-    color-scheme: dark;
 }
 
 .filter-date-input::-webkit-calendar-picker-indicator {
@@ -843,13 +1003,13 @@ body {
 .export-pdf-btn {
     background: color-mix(in srgb, var(--amarelo) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--amarelo) 35%, transparent);
-    color: var(--amarelo);
+    color: var(--adm-destaque);
 }
 
 .export-pdf-btn:hover {
     background: color-mix(in srgb, var(--amarelo) 22%, transparent);
     border-color: color-mix(in srgb, var(--amarelo) 55%, transparent);
-    color: var(--branco);
+    color: var(--adm-texto);
     transform: translateY(-2px);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--amarelo) 25%, transparent);
 }
@@ -857,13 +1017,13 @@ body {
 .export-csv-btn {
     background: color-mix(in srgb, var(--sucesso) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--sucesso) 35%, transparent);
-    color: var(--sucesso-claro);
+    color: var(--adm-positivo-claro);
 }
 
 .export-csv-btn:hover {
     background: color-mix(in srgb, var(--sucesso) 22%, transparent);
     border-color: color-mix(in srgb, var(--sucesso-claro) 55%, transparent);
-    color: var(--branco);
+    color: var(--adm-texto);
     transform: translateY(-2px);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--sucesso) 25%, transparent);
 }
@@ -883,7 +1043,7 @@ body {
     background: color-mix(in srgb, var(--admin-texto-2) 15%, transparent);
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
     border-radius: 10px;
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
     font-family: 'Poppins', sans-serif;
     font-size: var(--fs-rotulo);
     font-weight: 500;
@@ -961,7 +1121,7 @@ body {
 .user-name {
     font-size: 0.95rem;
     font-weight: 600;
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .user-cpf {
@@ -973,7 +1133,7 @@ body {
     display: inline-block;
     background: color-mix(in srgb, var(--amarelo) 15%, transparent);
     border: 1px solid color-mix(in srgb, var(--amarelo) 30%, transparent);
-    color: var(--amarelo);
+    color: var(--adm-destaque);
     padding: 6px 12px;
     border-radius: 8px;
     font-size: var(--fs-rotulo);
@@ -985,7 +1145,7 @@ body {
 .lists-value {
     font-size: 0.95rem;
     font-weight: 600;
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .sales-cell {
@@ -997,7 +1157,7 @@ body {
 .semester-sales-hint {
     font-size: var(--fs-rotulo);
     font-weight: 500;
-    color: var(--amarelo);
+    color: var(--adm-destaque);
 }
 
 .progress-cell {
@@ -1024,7 +1184,7 @@ body {
 .progress-text {
     font-size: var(--fs-rotulo);
     font-weight: 600;
-    color: var(--sucesso);
+    color: var(--adm-positivo);
     min-width: 45px;
 }
 
@@ -1061,7 +1221,7 @@ body {
 
 .action-btn.delete {
     background: color-mix(in srgb, var(--erro) 15%, transparent);
-    color: var(--erro);
+    color: var(--adm-negativo);
 }
 
 .action-btn.delete:hover {
@@ -1070,7 +1230,7 @@ body {
 
 .action-btn.add-list {
     background: color-mix(in srgb, var(--sucesso) 15%, transparent);
-    color: var(--sucesso);
+    color: var(--adm-positivo);
 }
 
 .action-btn.add-list:hover {
@@ -1101,7 +1261,7 @@ body {
     left: 0;
     width: 100%;
     height: 100%;
-    background: color-mix(in srgb, var(--preto) 80%, transparent);
+    background: var(--adm-veu);
     backdrop-filter: blur(5px);
     display: flex;
     align-items: center;
@@ -1118,7 +1278,7 @@ body {
 }
 
 .modal-content {
-    background: linear-gradient(145deg, color-mix(in srgb, var(--marinho-800) 98%, transparent), color-mix(in srgb, var(--marinho) 99%, transparent));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--adm-base-800) 98%, transparent), color-mix(in srgb, var(--adm-base) 99%, transparent));
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
     border-radius: 24px;
     padding: 30px;
@@ -1144,7 +1304,7 @@ body {
 .modal-header h3 {
     font-size: 1.3rem;
     font-weight: 600;
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .modal-close {
@@ -1163,7 +1323,7 @@ body {
 
 .modal-close:hover {
     background: color-mix(in srgb, var(--erro) 20%, transparent);
-    color: var(--erro);
+    color: var(--adm-negativo);
 }
 
 .modal-close svg {
@@ -1175,7 +1335,7 @@ body {
     display: flex;
     align-items: center;
     gap: 15px;
-    background: color-mix(in srgb, var(--marinho) 50%, transparent);
+    background: color-mix(in srgb, var(--adm-base) 50%, transparent);
     padding: 20px;
     border-radius: 16px;
     margin-bottom: 25px;
@@ -1203,12 +1363,12 @@ body {
 .preview-name {
     font-size: 1.1rem;
     font-weight: 600;
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .preview-coupon {
     font-size: var(--fs-rotulo);
-    color: var(--amarelo);
+    color: var(--adm-destaque);
     font-weight: 500;
 }
 
@@ -1239,7 +1399,7 @@ body {
 
 .btn-secondary {
     background: color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 30%, transparent);
 }
 
@@ -1300,13 +1460,13 @@ body {
 .modal-icon.danger svg {
     width: 40px;
     height: 40px;
-    color: var(--erro);
+    color: var(--adm-negativo);
 }
 
 .delete-confirm h3 {
     font-size: 1.4rem;
     font-weight: 700;
-    color: var(--branco);
+    color: var(--adm-texto);
     margin-bottom: 10px;
 }
 
@@ -1318,7 +1478,7 @@ body {
 
 .warning-text {
     font-size: var(--fs-rotulo) !important;
-    color: var(--erro) !important;
+    color: var(--adm-negativo) !important;
 }
 
 /* History Modal */
@@ -1336,7 +1496,7 @@ body {
     margin-left: 8px;
     padding-left: 10px;
     border-left: 1px solid color-mix(in srgb, var(--admin-texto-2) 40%, transparent);
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
 }
 
 .history-info {
@@ -1349,9 +1509,9 @@ body {
     border-radius: 16px;
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 35%, transparent);
     background: radial-gradient(circle at top left, color-mix(in srgb, var(--admin-texto-2) 18%, transparent), transparent 55%),
-                radial-gradient(circle at bottom right, color-mix(in srgb, var(--marinho) 95%, transparent), color-mix(in srgb, var(--marinho) 98%, transparent));
+                radial-gradient(circle at bottom right, color-mix(in srgb, var(--adm-base) 95%, transparent), color-mix(in srgb, var(--adm-base) 98%, transparent));
     overflow: hidden;
-    box-shadow: 0 18px 35px color-mix(in srgb, var(--marinho) 70%, transparent);
+    box-shadow: 0 18px 35px color-mix(in srgb, var(--adm-base) 70%, transparent);
 }
 
 .history-table {
@@ -1367,7 +1527,7 @@ body {
 }
 
 .history-table thead {
-    background: color-mix(in srgb, var(--marinho) 85%, transparent);
+    background: color-mix(in srgb, var(--adm-base) 85%, transparent);
 }
 
 .history-table th {
@@ -1380,11 +1540,11 @@ body {
 }
 
 .history-table tbody tr:nth-child(even) {
-    background: color-mix(in srgb, var(--marinho) 75%, transparent);
+    background: color-mix(in srgb, var(--adm-base) 75%, transparent);
 }
 
 .history-table tbody tr:nth-child(odd) {
-    background: color-mix(in srgb, var(--marinho) 60%, transparent);
+    background: color-mix(in srgb, var(--adm-base) 60%, transparent);
 }
 
 .history-table tbody tr:hover {
@@ -1392,13 +1552,13 @@ body {
 }
 
 .history-table td {
-    border-top: 1px solid color-mix(in srgb, var(--marinho) 60%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--adm-base) 60%, transparent);
 }
 
 .history-table td:first-child {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
 }
 
 .history-empty,
@@ -1436,7 +1596,7 @@ body {
 }
 
 .delta-positive {
-    color: var(--sucesso);
+    color: var(--adm-positivo);
 }
 
 .delta-positive::before {
@@ -1444,7 +1604,7 @@ body {
 }
 
 .delta-negative {
-    color: var(--erro);
+    color: var(--adm-negativo);
 }
 
 .delta-negative::before {
@@ -1464,15 +1624,15 @@ body {
     position: fixed;
     bottom: 30px;
     right: 30px;
-    background: var(--marinho);
+    background: var(--adm-base);
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 30%, transparent);
-    color: var(--branco);
+    color: var(--adm-texto);
     padding: 15px 25px;
     border-radius: 12px;
     display: flex;
     align-items: center;
     gap: 12px;
-    box-shadow: 0 10px 30px color-mix(in srgb, var(--preto) 40%, transparent);
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--adm-sombra-cor) 40%, transparent);
     opacity: 0;
     transform: translateY(20px);
     transition: all 0.4s ease;
@@ -1503,11 +1663,11 @@ body {
 }
 
 .toast.success .success-icon {
-    color: var(--sucesso);
+    color: var(--adm-positivo);
 }
 
 .toast.error .error-icon {
-    color: var(--erro);
+    color: var(--adm-negativo);
 }
 
 .toast-icon .hidden {
@@ -1557,7 +1717,7 @@ body {
 .action-btn:focus-visible,
 .add-btn:focus-visible,
 .modal-close:focus-visible {
-    outline: 2px solid var(--amarelo);
+    outline: 2px solid var(--adm-foco);
     outline-offset: 2px;
 }
 
@@ -1567,7 +1727,7 @@ body {
 
 .periodo {
     font-size: var(--fs-rotulo);
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
     white-space: nowrap;
 }
 
@@ -1596,13 +1756,13 @@ body {
 .situacao--pendente,
 .inscricao--pendente {
     background: color-mix(in srgb, var(--amarelo) 15%, transparent);
-    color: var(--amarelo);
+    color: var(--adm-destaque);
 }
 
 .situacao--ativa,
 .inscricao--aprovado {
     background: color-mix(in srgb, var(--sucesso) 15%, transparent);
-    color: var(--sucesso-claro);
+    color: var(--adm-positivo-claro);
 }
 
 .situacao--encerrada {
@@ -1612,7 +1772,7 @@ body {
 
 .inscricao--recusado {
     background: color-mix(in srgb, var(--erro) 15%, transparent);
-    color: color-mix(in srgb, var(--erro) 70%, var(--branco)); /* vermelho puro sobre o marinho ficava perto de 4.5:1 */
+    color: var(--adm-negativo-claro); /* vermelho puro sobre o marinho ficava perto de 4.5:1 */
 }
 
 /* Campos sem ícone à esquerda: selects, datas e textos do formulário de campanha */
@@ -1621,17 +1781,16 @@ body {
 .input-wrapper textarea {
     width: 100%;
     padding: 13px 15px;
-    background: color-mix(in srgb, var(--marinho) 80%, transparent);
-    border: 2px solid color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
+    background: color-mix(in srgb, var(--adm-base) 80%, transparent);
+    border: 2px solid var(--adm-borda-campo);
     border-radius: 12px;
-    color: var(--branco);
+    color: var(--adm-texto);
     font-family: 'Poppins', sans-serif;
     font-size: 0.95rem;
     transition: border-color 0.3s ease;
 }
 
 .input-wrapper select {
-    color-scheme: dark;
     cursor: pointer;
 }
 
@@ -1665,7 +1824,7 @@ body {
     padding: 12px 15px;
     border-radius: 12px;
     background: color-mix(in srgb, var(--erro) 15%, transparent);
-    color: color-mix(in srgb, var(--erro) 70%, var(--branco));
+    color: var(--adm-negativo-claro);
     font-size: var(--fs-rotulo);
 }
 
@@ -1685,7 +1844,7 @@ body {
     display: block;
     font-size: var(--fs-rotulo);
     font-weight: 500;
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
     margin-bottom: 8px;
 }
 
@@ -1712,7 +1871,7 @@ body {
     gap: 12px;
     padding: 12px;
     border-radius: 14px;
-    background: color-mix(in srgb, var(--marinho) 50%, transparent);
+    background: color-mix(in srgb, var(--adm-base) 50%, transparent);
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 12%, transparent);
 }
 
@@ -1733,12 +1892,12 @@ body {
 }
 
 .video-status--ok {
-    color: var(--sucesso-claro);
+    color: var(--adm-positivo-claro);
 }
 
 .action-btn.video {
     background: color-mix(in srgb, var(--amarelo) 15%, transparent);
-    color: var(--amarelo);
+    color: var(--adm-destaque);
 }
 
 .action-btn.video:hover {
@@ -1792,10 +1951,10 @@ body {
     max-height: min(70vh, 560px);
     overflow-y: auto;
     padding: 8px;
-    background: linear-gradient(145deg, var(--marinho-800), var(--marinho));
+    background: linear-gradient(145deg, var(--adm-base-800), var(--adm-base));
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 25%, transparent);
     border-radius: 16px;
-    box-shadow: 0 20px 50px color-mix(in srgb, var(--preto) 55%, transparent);
+    box-shadow: 0 20px 50px color-mix(in srgb, var(--adm-sombra-cor) 55%, transparent);
     z-index: 60;
 }
 
@@ -1821,7 +1980,7 @@ body {
     padding: 0 8px;
     border-radius: var(--raio-pilula);
     background: color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
     letter-spacing: 0;
 }
 
@@ -1831,7 +1990,7 @@ body {
     gap: 12px;
     padding: 10px;
     border-radius: 12px;
-    color: var(--branco);
+    color: var(--adm-texto);
     text-decoration: none;
     outline: none;
 }
@@ -1845,7 +2004,7 @@ body {
 
 .busca-item:focus-visible,
 .busca-ver-todos:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--amarelo);
+    box-shadow: inset 0 0 0 2px var(--adm-foco);
 }
 
 .busca-avatar {
@@ -1857,6 +2016,7 @@ body {
     align-items: center;
     justify-content: center;
     background: linear-gradient(135deg, var(--azul), var(--azul-logo));
+    color: var(--branco); /* iniciais sobre o azul: não herdam o texto do tema */
     font-weight: 700;
 }
 
@@ -1890,7 +2050,7 @@ body {
     border-radius: 12px;
     font-size: var(--fs-rotulo);
     font-weight: 600;
-    color: var(--amarelo);
+    color: var(--adm-destaque);
     text-decoration: none;
     outline: none;
 }
@@ -1919,7 +2079,7 @@ body {
 }
 
 .paginacao-resumo strong {
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
     font-weight: 600;
 }
 
@@ -1938,8 +2098,8 @@ body {
     justify-content: center;
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 25%, transparent);
     border-radius: 10px;
-    background: color-mix(in srgb, var(--marinho) 55%, transparent);
-    color: var(--lilas);
+    background: color-mix(in srgb, var(--adm-base) 55%, transparent);
+    color: var(--adm-texto-suave);
     font-family: 'Poppins', sans-serif;
     font-size: var(--fs-rotulo);
     font-weight: 600;
@@ -1954,7 +2114,7 @@ body {
 
 .paginacao-btn:hover:not(:disabled):not([aria-current]) {
     background: color-mix(in srgb, var(--azul-logo) 15%, transparent);
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .paginacao-btn[aria-current="page"] {
@@ -1970,7 +2130,7 @@ body {
 }
 
 .paginacao-btn:focus-visible {
-    outline: 2px solid var(--amarelo);
+    outline: 2px solid var(--adm-foco);
     outline-offset: 2px;
 }
 
@@ -1991,21 +2151,136 @@ body {
 }
 
 /* Responsive */
+
+/* Só existem na barra inferior e em Configurações do celular */
+.rotulo-curto,
+.conta-celular {
+    display: none;
+}
+
+/* Celular e tablet: a lateral vira barra inferior com as 4 seções.
+   Logo some, e a conta (tema e Sair) passa para Configurações (admin/_conta.html). */
 @media (max-width: 1024px) {
     .sidebar {
-        transform: translateX(-100%);
+        top: auto;
+        bottom: 0;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+        background: var(--adm-base);
+        border-right: none;
+        border-top: 1px solid color-mix(in srgb, var(--admin-texto-2) 20%, transparent);
+        padding-bottom: env(safe-area-inset-bottom);
+        transition: none;
     }
-    
-    .sidebar.show {
-        transform: translateX(0);
+
+    .sidebar-header,
+    .sidebar-footer,
+    .rotulo-largo {
+        display: none;
     }
-    
+
+    .rotulo-curto {
+        display: inline;
+    }
+
+    .sidebar-nav {
+        display: flex;
+        width: 100%;
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 6px 4px;
+    }
+
+    /* Mesma largura para todos, mas nenhum encolhe abaixo do próprio rótulo ("Embaixadores" = 103px) */
+    .nav-item {
+        position: relative;
+        flex: 1 1 0;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        min-height: 60px;
+        margin: 0;
+        padding: 4px;
+        border-radius: 12px;
+        white-space: nowrap;
+    }
+
+    .nav-item:hover {
+        background: none;
+    }
+
+    .nav-item:active {
+        transform: scale(0.97);
+    }
+
+    .nav-item:focus-visible {
+        outline: 2px solid var(--adm-foco);
+        outline-offset: -2px;
+    }
+
+    .nav-item > span {
+        font-size: var(--fs-rotulo);
+        line-height: 1.5;
+    }
+
+    /* O ícone fica numa pílula; a pílula azul marca a seção atual */
+    .nav-item svg {
+        width: 56px;
+        height: 32px;
+        padding: 5px 17px;
+        border-radius: var(--raio-pilula);
+        transition: background-color 0.2s ease;
+    }
+
+    .nav-item.active {
+        background: none;
+        box-shadow: none;
+        color: var(--adm-texto);
+    }
+
+    .nav-item.active > span {
+        font-weight: 600;
+    }
+
+    .nav-item.active svg {
+        background: linear-gradient(135deg, var(--azul), var(--azul-logo));
+        color: var(--branco);
+    }
+
+    .nav-selo {
+        position: absolute;
+        top: 2px;
+        left: calc(50% + 8px);
+        min-width: 22px;
+        padding: 0 6px;
+        line-height: 20px;
+        box-shadow: 0 0 0 2px var(--adm-base);
+    }
+
     .main-content {
         margin-left: 0;
+        padding-bottom: calc(100px + env(safe-area-inset-bottom));
     }
-    
-    .menu-toggle {
-        display: flex;
+
+    .toast {
+        bottom: calc(92px + env(safe-area-inset-bottom));
+    }
+
+    .conta-celular {
+        display: block;
+        margin-top: 20px;
+    }
+
+    .conta-celular .admin-info {
+        margin-bottom: 15px;
+    }
+}
+
+@media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
+    .nav-item,
+    .nav-item svg {
+        transition: none;
     }
 }
 
@@ -2015,10 +2290,13 @@ body {
         align-items: flex-start;
     }
     
-    .search-box {
-        width: 100%;
+    .search-box,
+    .header-right,
+    .search-box.busca-global,
+    .busca-resultados {
+        width: 100%; /* os resultados tinham mínimo de 400px e saíam da tela de 360 */
     }
-    
+
     .stats-section {
         grid-template-columns: 1fr;
     }
@@ -2092,7 +2370,168 @@ body {
     .toast {
         left: 15px;
         right: 15px;
-        bottom: 15px;
+        bottom: calc(92px + env(safe-area-inset-bottom)); /* acima da barra inferior */
+    }
+}
+
+/* ==================== LISTAS: TABELA VIRA BLOCOS NO CELULAR ====================
+   Mesma tabela do desktop (dashboard.html e updateUsersTable em admin.js). Cada embaixador vira um bloco:
+       (A) pessoa / CPF
+           cupom
+       R$ vendas ..... listas
+       meta (barra) ........
+       [+ Registrar lista] ✎ 🗑
+   Vendas não dividem linha com o nome: com nome longo sobravam ~77px para ele em 360px de tela.
+   Blocos separados por divisória, não cartões: a tabela já está dentro do cartão da seção.
+   Fica depois dos blocos de 768/480px para vencer as regras que escondem colunas. */
+.acao-rotulo {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .users-table.listas-table,
+    .users-table.listas-table tbody {
+        display: block;
+    }
+
+    /* Cabeçalho some da tela, mas continua para leitor de tela */
+    .users-table.listas-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    .users-table.listas-table tr[data-user-id] {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "pessoa pessoa"
+            "cupom  cupom"
+            "vendas listas"
+            "meta   meta"
+            "acoes  acoes";
+        align-items: center;
+        gap: 12px 16px;
+        padding: 18px 0;
+        border-bottom: 1px solid color-mix(in srgb, var(--admin-texto-2) 15%, transparent);
+    }
+
+    .users-table.listas-table tr[data-user-id]:last-child {
+        border-bottom: none;
+    }
+
+    .users-table.listas-table tr:hover {
+        background: none;
+    }
+
+    .users-table.listas-table td {
+        display: block;
+        min-width: 0;
+        padding: 0;
+        border: none;
+    }
+
+    .users-table.listas-table td:nth-child(1) { grid-area: pessoa; }
+    .users-table.listas-table td:nth-child(2) { grid-area: cupom; }
+    .users-table.listas-table td:nth-child(3) { grid-area: vendas; }
+    .users-table.listas-table td:nth-child(4) { grid-area: listas; }
+    .users-table.listas-table td:nth-child(5) { grid-area: meta; }
+    .users-table.listas-table td:nth-child(6) { grid-area: acoes; }
+
+    /* Pessoa: nome quebra se for longo; CPF nunca quebra no meio */
+    .listas-table .user-info,
+    .listas-table .user-details {
+        min-width: 0;
+    }
+
+    .listas-table .user-name {
+        overflow-wrap: break-word;
+    }
+
+    .listas-table .user-cpf {
+        white-space: nowrap;
+    }
+
+    /* Cupom faz parte da identidade: logo abaixo do nome, alinhado com ele (avatar 40px + espaço 12px) */
+    .users-table.listas-table td:nth-child(2) {
+        margin-top: -6px;
+        padding-left: 52px;
+    }
+
+    .listas-table .coupon-badge {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    /* Vendas: o dado que o admin procura, um degrau acima do resto */
+    .listas-table .sales-value {
+        font-size: 1.25rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .listas-table .sales-value::before {
+        content: 'R$ ';
+    }
+
+    /* Rótulo das células sem cabeçalho visível ("Listas", "Meta") */
+    .users-table.listas-table td[data-rotulo] {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .listas-table td[data-rotulo]::before {
+        content: attr(data-rotulo);
+        color: var(--admin-texto-2);
+        font-size: var(--fs-rotulo);
+    }
+
+    .users-table.listas-table td:nth-child(4) {
+        justify-content: flex-end;
+    }
+
+    .listas-table td:nth-child(5) .progress-cell {
+        flex: 1;
+    }
+
+    .listas-table .mini-progress {
+        flex: 1;
+    }
+
+    .listas-table .progress-text {
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Ações: registrar lista é a principal (com texto); editar e excluir ficam em 44×44 */
+    .listas-table .action-buttons {
+        gap: 8px;
+    }
+
+    .listas-table .action-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .listas-table .action-btn.add-list {
+        flex: 1;
+        gap: 8px;
+        width: auto;
+        padding: 0 14px;
+        font: 600 0.95rem 'Poppins', sans-serif;
+    }
+
+    .listas-table .acao-rotulo {
+        display: inline;
+    }
+
+    /* Busca ou filtro sem resultado: a linha de aviso ocupa a largura toda */
+    .users-table.listas-table tr:not([data-user-id]) {
+        display: block;
     }
 }
 
@@ -2134,7 +2573,7 @@ body {
 .stat-card--botao:focus-visible,
 a.user-name:focus-visible,
 .ficha-voltar:focus-visible {
-    outline: 2px solid var(--amarelo);
+    outline: 2px solid var(--adm-foco);
     outline-offset: 2px;
 }
 
@@ -2186,7 +2625,7 @@ a.user-name:hover {
 }
 
 .ficha-voltar:hover {
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .ficha-voltar svg {
@@ -2196,7 +2635,7 @@ a.user-name:hover {
 
 .ficha-topo,
 .ficha-cartao {
-    background: linear-gradient(145deg, color-mix(in srgb, var(--marinho-800) 80%, transparent), color-mix(in srgb, var(--marinho) 90%, transparent));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--adm-base-800) 80%, transparent), color-mix(in srgb, var(--adm-base) 90%, transparent));
     border: 1px solid color-mix(in srgb, var(--admin-texto-2) 15%, transparent);
     border-radius: 20px;
     padding: 25px;
@@ -2219,6 +2658,7 @@ a.user-name:hover {
     overflow: hidden;
     border-radius: 50%;
     background: linear-gradient(135deg, var(--azul), var(--azul-logo));
+    color: var(--branco); /* iniciais sobre o azul: não herdam o texto do tema */
     font-size: 2rem;
     font-weight: 700;
 }
@@ -2307,12 +2747,12 @@ a.user-name:hover {
 }
 
 .ficha-cartao a {
-    color: var(--lilas);
+    color: var(--adm-texto-suave);
     text-underline-offset: 3px;
 }
 
 .ficha-cartao a:hover {
-    color: var(--branco);
+    color: var(--adm-texto);
 }
 
 .ficha-vazio {
@@ -2438,6 +2878,49 @@ a.user-name:hover {
 
 .config-cartao form {
     margin-top: 18px;
+}
+
+.config-cartao + .config-cartao {
+    margin-top: 20px;
+}
+
+.form-actions--inicio .btn-secondary {
+    flex: none;
+    width: auto;
+    padding-inline: 28px;
+}
+
+/* Recadastro: contadores em Configurações e respostas na ficha */
+.ficha-cartao .recadastro-contagem {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+    margin: 16px 0 8px;
+}
+
+.recadastro-contagem dd {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.recadastro-respostas {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-left: 18px;
+    font-size: 0.95rem;
+}
+
+.recadastro-respostas .ficha-vazio {
+    display: block;
+}
+
+.recadastro-respostas ul {
+    margin-top: 4px;
+    padding-left: 18px;
+    color: var(--adm-texto-suave);
+    font-size: var(--fs-rotulo);
+    overflow-wrap: anywhere;
 }
 
 .form-actions--inicio {

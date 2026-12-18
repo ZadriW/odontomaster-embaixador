@@ -59,7 +59,9 @@
     function lista() {
         const dados = JSON.parse($('dadosEmbaixadores').textContent);
         const params = new URLSearchParams(location.search);
-        let aba = ['pedidos', 'alteracoes'].includes(params.get('aba')) ? params.get('aba') : 'embaixadores';
+        // A aba Recadastro só existe depois que o admin abriu um período (embaixadores.html)
+        const abas = [...document.querySelectorAll('.aba[data-aba]')].map((b) => b.dataset.aba);
+        let aba = abas.includes(params.get('aba')) ? params.get('aba') : 'embaixadores';
         let busca = '';
         let pagina = 1;
 
@@ -67,11 +69,15 @@
             embaixadores: ['Embaixador', 'Contato', 'Faculdade', 'Cupom', 'Campanhas'],
             pedidos: ['Pessoa', 'Contato', 'Faculdade', 'Enviado em'],
             alteracoes: ['Embaixador', 'Campos alterados', 'Enviado em'],
+            recadastro: ['Embaixador', 'Situação', 'Respondido em', 'Dados alterados'],
         };
+        const SELO = { confirmou: 'situacao--ativa', sem_resposta: 'situacao--pendente',
+                       desativou: 'inscricao--recusado', inativo: 'inscricao--recusado' };
         const VAZIO = {
             embaixadores: 'Nenhum embaixador cadastrado ainda.',
             pedidos: 'Nenhum pedido aguardando liberação.',
             alteracoes: 'Nenhuma alteração de dados aguardando aprovação.',
+            recadastro: 'Nenhum embaixador cadastrado ainda.',
         };
         const nada = '<span class="ficha-vazio">—</span>';
 
@@ -88,7 +94,13 @@
             const href = `/admin/${tipo}/${id}`;
             const pessoa = `<div class="user-info">${avatar({ ...p, id }, tipo)}<div class="user-details">
                 <a class="user-name" href="${href}">${esc(p.nome)}</a>
-                <span class="user-cpf">${esc(p.cpf)}</span></div></div>`;
+                <span class="user-cpf">${esc(p.cpf)}${p.ativo === false ? ' <span class="situacao-badge inscricao--recusado">Inativo</span>' : ''}</span></div></div>`;
+            if (aba === 'recadastro') {
+                return `<tr data-href="${href}"><td>${pessoa}</td>
+                    <td><span class="situacao-badge ${SELO[p.situacao]}">${esc(p.situacao_rotulo)}</span></td>
+                    <td class="periodo">${p.respondido_em ? esc(p.respondido_em) : nada}</td>
+                    <td>${p.campos ? esc(p.campos) : nada}</td></tr>`;
+            }
             if (aba === 'alteracoes') {
                 return `<tr data-href="${href}"><td>${pessoa}</td><td>${esc(p.campos)}</td>
                     <td class="periodo">${esc(p.enviado_em)}</td></tr>`;
@@ -108,7 +120,7 @@
             const termo = normalizarBusca(busca).trim();
             const digitos = termo.replace(/\D/g, '');
             return dados[aba].filter((p) => !termo ||
-                normalizarBusca([p.nome, p.cpf, p.cupom, p.email, p.telefone, p.faculdade, p.campos].join(' ')).includes(termo) ||
+                normalizarBusca([p.nome, p.cpf, p.cupom, p.email, p.telefone, p.faculdade, p.campos, p.situacao_rotulo].join(' ')).includes(termo) ||
                 (digitos.length >= 3 && [p.cpf, p.telefone].join(' ').replace(/\D/g, '').includes(digitos)));
         }
 
@@ -120,9 +132,11 @@
             document.querySelectorAll('.aba[data-aba]').forEach((b) => {
                 b.setAttribute('aria-pressed', String(b.dataset.aba === aba));
                 b.classList.toggle('is-active', b.dataset.aba === aba);
-                b.querySelector('.aba-total').textContent = dados[b.dataset.aba].length;
+                // Recadastro conta só quem falta responder: é o que pede ação
+                b.querySelector('.aba-total').textContent = b.dataset.aba === 'recadastro'
+                    ? dados.recadastro.filter((p) => p.situacao === 'sem_resposta').length : dados[b.dataset.aba].length;
             });
-            $('tituloTabela').textContent = { pedidos: 'Aguardando liberação', alteracoes: 'Alterações de dados' }[aba] || 'Embaixadores';
+            $('tituloTabela').textContent = { pedidos: 'Aguardando liberação', alteracoes: 'Alterações de dados', recadastro: 'Recadastro' }[aba] || 'Embaixadores';
             $('embaixadoresCabeca').innerHTML = `<tr>${COLUNAS[aba].map((c) => `<th>${c}</th>`).join('')}</tr>`;
 
             const itens = filtrados();
@@ -205,6 +219,23 @@
             const r = await api('DELETE', `/admin/api/embaixadores/${id}/foto`);
             fotoRemover.disabled = false;
             if (!r.ok) return showToast(r.data.message || 'Não foi possível remover a foto.', 'error');
+            sessionStorage.setItem(AVISO, r.data.message);
+            location.reload();
+        });
+
+        // ---- Inativar / reativar (Recadastro). Inativar pede um segundo toque ----
+        const ativoBtn = $('ativoBtn');
+        if (ativoBtn) ativoBtn.addEventListener('click', async () => {
+            const ativar = ativoBtn.dataset.ativo === 'true';
+            if (!ativar && !ativoBtn.dataset.confirmar) {
+                ativoBtn.dataset.confirmar = 'sim';
+                ativoBtn.textContent = 'Confirmar: inativar';
+                return;
+            }
+            ativoBtn.disabled = true;
+            const r = await api('PUT', `/admin/api/embaixadores/${id}/ativo`, { ativo: ativar });
+            ativoBtn.disabled = false;
+            if (!r.ok) return showToast(r.data.message || 'Não foi possível alterar.', 'error');
             sessionStorage.setItem(AVISO, r.data.message);
             location.reload();
         });

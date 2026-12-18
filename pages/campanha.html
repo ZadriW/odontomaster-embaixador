@@ -44,6 +44,18 @@
 <div class="cartao campanha campanha--obrigada">
     {{ campanha_cartao(campanha, com_imagem=true, participando=true) }}
 </div>
+{# Figma 94:7: o texto da campanha continua à mão, sem o título "Sobre a campanha" #}
+<section class="cartao cartao-texto cartao-texto--sobre" aria-label="Sobre a campanha">
+    <p class="texto-recolhido" id="sobreTexto">{{ campanha.descricao }}</p>
+    <button type="button" class="ler-mais" aria-expanded="false" aria-controls="sobreTexto">+Ler mais</button>
+</section>
+{# Figma 94:9: dúvida depois de entregar vai para o WhatsApp do time; sem número no admin, some (como no menu) #}
+{% if whatsapp_time() %}
+<a href="{{ whatsapp_time() }}" class="botao botao-largo botao-video botao-whatsapp" target="_blank" rel="noopener">
+    <img src="{{ url_for('static', filename='img/whatsapp.svg') }}" alt="" width="19" height="19">
+    <span>Conversar com o time</span>
+</a>
+{% endif %}
 {% if campanha.situacao == 'ativa' %}
 {# Sem Figma: trocar o vídeo enquanto a campanha está aberta (arquivo errado acontece) #}
 {{ botao_video('Enviar outro vídeo', 'link-acao link-acao--video') }}
@@ -89,6 +101,8 @@
 <p class="botao botao-largo botao--recusado" id="inscricaoEstado">Inscrição não aprovada</p>
 {% elif inscricao %}
 {{ solicitacao_enviada() }}
+{% elif campanha.lotada %}
+<p class="botao botao-largo botao--recusado" id="inscricaoEstado">Vagas esgotadas</p>
 {% else %}
 <button type="button" class="botao botao-largo" id="queroParticipar" aria-haspopup="dialog">Quero participar!</button>
 <template id="modeloEnviado">{{ solicitacao_enviada() }}</template>

@@ -46,6 +46,9 @@ app.config['PERMANENT_SESSION_LIFETIME'] = 3600  # 1 hora
 # Rota para servir imagens da pasta images/
 @app.route('/images/<path:filename>')
 def images(filename):
+    # Só imagem: a pasta é pública e já recebeu um export com CPFs (images/export.json)
+    if os.path.splitext(filename)[1].lower() not in ('.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif', '.ico'):
+        abort(404)
     images_dir = os.path.join(basedir, 'images')
     return send_from_directory(images_dir, filename)
 
@@ -99,7 +102,7 @@ class User(db.Model):
     coupon = db.Column(db.String(50), unique=True, nullable=False)
     total_sales = db.Column(db.Float, default=0.0)
     total_lists = db.Column(db.Integer, default=0)
-    goal = db.Column(db.Float, default=50000.0)
+    goal_antiga = db.Column('goal', db.Float, default=50000.0)  # sem uso: a meta agora é única (Configurações)
     foto = db.Column(db.String(100), nullable=True)  # arquivo em database/fotos/, herdado do pedido de cadastro
     # Contato e dados pessoais: vêm do pedido de cadastro ao liberar o acesso; o admin edita na ficha.
     # Opcionais porque quem foi criado direto pelo admin não tem pedido.
@@ -114,6 +117,12 @@ class User(db.Model):
     faculdade = db.Column(db.String(150), nullable=True)
     instagram = db.Column(db.String(30), nullable=True)   # sem o @
     card = db.Column(db.String(100), nullable=True)       # arte enviada pelo admin, em database/cards/ ("Baixar meu card")
+    # Inativo = desativou no Recadastro (ou o admin inativou): sai do ranking e só vê o Recadastro para voltar
+    ativo = db.Column(db.Boolean, nullable=False, default=True)
+
+    @property
+    def goal(self):
+        return meta_vendas()
 
     def to_dict(self):
         return {
@@ -161,6 +170,7 @@ class Campanha(db.Model):
     descricao = db.Column(db.Text, nullable=False)
     inicio = db.Column(db.Date, nullable=False)
     fim = db.Column(db.Date, nullable=False)          # último dia da campanha
+    vagas = db.Column(db.Integer, nullable=True)      # quantos aprovados cabem; None = sem limite (criada antes do campo)
     created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
 
     @property
@@ -175,8 +185,18 @@ class Campanha(db.Model):
         return self.fim.strftime('%d/%m')
 
     @property
-    def participantes(self):  # o chip de pessoa no cartão: só quem o admin aprovou
+    def participantes(self):  # só quem o admin aprovou ocupa vaga
         return sum(1 for i in self.inscricoes if i.status == 'aprovado')
+
+    @property
+    def vagas_restantes(self):  # o chip de pessoa no cartão
+        return None if self.vagas is None else max(self.vagas - self.participantes, 0)
+
+    @property
+    def lotada(self):
+        return self.vagas_restantes == 0
+
+CAMPANHA_LOTADA = 'Campanha lotada: aumente as vagas para aprovar mais alguém.'
 
 # Pedido do embaixador para entrar numa campanha ("Quero participar!").
 # Fica 'pendente' até o admin aprovar ou recusar na seção Campanhas do painel.
@@ -216,10 +236,42 @@ class AlteracaoDados(db.Model):
             dados['nascimento'] = date.fromisoformat(dados['nascimento'])
         return dados
 
-# Configurações editadas no admin (chave → valor). Hoje só o WhatsApp do "Conversar com o time".
+# Recadastro do semestre: o admin abre um período com prazo; enquanto estiver aberto, quem não respondeu
+# só vê a tela Recadastro. Um aberto por vez.
+class PeriodoRecadastro(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(20), nullable=False)     # ex.: "2027.1"
+    inicio = db.Column(db.Date, nullable=False)
+    fim = db.Column(db.Date, nullable=False)            # prazo: último dia para responder
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+
+    @property
+    def aberto(self):
+        return self.inicio <= hoje_brasil() <= self.fim
+
+# Resposta do embaixador no Recadastro. Só acrescenta (é o histórico); periodo_id vazio = voltou de
+# "desativado" fora de um período aberto.
+class RespostaRecadastro(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    periodo_id = db.Column(db.Integer, db.ForeignKey('periodo_recadastro.id'), nullable=True)
+    resposta = db.Column(db.String(20), nullable=False)   # continuar | desativar
+    mudancas = db.Column(db.Text, nullable=True)          # JSON {rótulo: [antes, depois]}, como a pessoa lê
+    termos_aceitos_em = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+
+    user = db.relationship('User', backref=db.backref('respostas_recadastro', cascade='all, delete-orphan',
+                                                      order_by='RespostaRecadastro.id'))
+    periodo = db.relationship('PeriodoRecadastro')
+
+    @property
+    def linhas(self):
+        return json.loads(self.mudancas) if self.mudancas else {}
+
+# Configurações editadas no admin (chave → valor): WhatsApp do "Conversar com o time" e o regulamento.
 class Configuracao(db.Model):
     chave = db.Column(db.String(50), primary_key=True)
-    valor = db.Column(db.String(500), nullable=True)
+    valor = db.Column(db.Text, nullable=True)  # Text: o regulamento passa de 500 caracteres
 
 # Modelo de Administrador
 class Admin(db.Model):
@@ -321,7 +373,9 @@ def get_current_user():
 # Foto + "Nome Sobrenome" na faixa azul do app logado (pages/_perfil.html)
 @app.context_processor
 def inject_embaixador():
-    return {'embaixador': get_current_user() if session.get('user_id') else None}
+    user = get_current_user() if session.get('user_id') else None
+    # bloqueado: deve o Recadastro; a navegação some porque tudo levaria de volta para ele
+    return {'embaixador': user, 'bloqueado': bool(user) and precisa_recadastro(user)}
 
 @app.template_filter('nome_curto')
 def nome_curto(nome):
@@ -360,6 +414,15 @@ def pedidos_aguardando():  # selo no item Embaixadores do menu do admin: pedidos
 def configuracao(chave):
     item = db.session.get(Configuracao, chave)
     return item.valor if item else None
+
+META_PADRAO = 50000.0
+
+def meta_vendas():
+    """Meta de vendas única para todos os embaixadores, definida em Configurações."""
+    return float(configuracao('meta_vendas') or META_PADRAO)
+
+def regulamento_texto():
+    return configuracao('regulamento') or TEXTO_DEMO
 
 @app.template_global()
 def whatsapp_time():
@@ -428,8 +491,29 @@ def user_required(f):
             if request.is_json or request.headers.get('Content-Type') == 'application/json':
                 return jsonify({'success': False, 'message': 'Não autenticado. Faça login.', 'redirect': '/login'}), 401
             return redirect(url_for('login'))
+        if request.endpoint not in LIVRES_NO_RECADASTRO and precisa_recadastro(user):
+            if request.is_json or request.headers.get('X-Requested-With'):
+                return jsonify({'success': False, 'message': 'Confirme seu recadastro para continuar.',
+                                'redirect': url_for('recadastro')}), 403
+            return redirect(url_for('recadastro'))
         return f(*args, **kwargs)
     return decorated_function
+
+# O que o embaixador ainda acessa enquanto deve o Recadastro (ou está inativo)
+LIVRES_NO_RECADASTRO = {'recadastro', 'regulamento', 'logout', 'minha_foto'}
+
+def periodo_aberto():
+    hoje = hoje_brasil()
+    return PeriodoRecadastro.query.filter(PeriodoRecadastro.inicio <= hoje, PeriodoRecadastro.fim >= hoje).first()
+
+def resposta_no_periodo(user, periodo):
+    return next((r for r in reversed(user.respostas_recadastro) if periodo and r.periodo_id == periodo.id), None)
+
+def precisa_recadastro(user):
+    if not user.ativo:
+        return True
+    periodo = periodo_aberto()
+    return bool(periodo) and resposta_no_periodo(user, periodo) is None
 
 def admin_required(f):
     """Decorator para rotas que requerem autenticação de admin"""
@@ -496,7 +580,8 @@ def format_cpf(cpf):
 # Gerar cupom único
 def generate_coupon(name):
     import random
-    clean_name = ''.join(name.upper().split())[:8]
+    # Só A-Z e 0-9: "Jéssica" virava ODONTOJÉSSICA, que o cliente digita errado ou o checkout recusa
+    clean_name = re.sub(r'[^A-Z0-9]', '', normalizar_busca(name).upper())[:8]
     random_num = random.randint(10, 99)
     coupon = f"ODONTO{clean_name}{random_num}"
     
@@ -602,7 +687,7 @@ def api_ranking_top3():
     """Retorna os 3 usuários com maior total_sales (apenas nome e posição)"""
     try:
         # Buscar os 3 usuários com maior total_sales, ordenados por total_sales descendente
-        top_users = User.query.order_by(User.total_sales.desc()).limit(3).all()
+        top_users = User.query.filter_by(ativo=True).order_by(User.total_sales.desc()).limit(3).all()
         
         # Preparar dados para retorno (apenas nome e posição)
         ranking = []
@@ -620,15 +705,14 @@ def api_ranking_top3():
 
 # ==================== TELAS DA REPAGINADA (conteúdo de demonstração) ====================
 
-# shortcut: texto fixo de demonstração no recadastro; trocar por conteúdo editável no admin
-# quando a Odonto Master definir o regulamento.
+# Regulamento de reserva enquanto o admin não salva o oficial em Configurações (regulamento_texto()).
 TEXTO_DEMO = ('Texto de demonstração. O conteúdo oficial será enviado pela Odonto Master. '
               'Aqui entram as regras de participação, os critérios de pontuação, os prazos do semestre, '
               'como as vendas com o seu cupom são contabilizadas e como os prêmios são entregues '
               'aos embaixadores que atingirem a meta.')
 # Semeadas uma única vez, quando a tabela campanha nasce: mantém os ids 1–3 das inscrições
 # feitas antes dela. O admin edita ou exclui como qualquer outra.
-CAMPANHA_DEMO = {'titulo': 'Campanha daily', 'resumo': 'Grave sua rotina na faculdade', 'premio': 'Kit Clínico',
+CAMPANHA_DEMO = {'titulo': 'Campanha daily', 'vagas': 10, 'resumo': 'Grave sua rotina na faculdade', 'premio': 'Kit Clínico',
                  'tarefa': '1 Reels em colab', 'descricao': TEXTO_DEMO, 'rede': 'instagram'}
 
 @app.route('/acesso')
@@ -725,7 +809,7 @@ def validar_cadastro(data, admin=False):
 @app.route('/cadastro', methods=['GET', 'POST'])
 def cadastro():
     if request.method == 'GET':
-        return render_template('cadastro.html', regulamento=TEXTO_DEMO)
+        return render_template('cadastro.html', regulamento=regulamento_texto())
 
     if not request.is_json:  # JSON exige preflight em outra origem: barra envio forjado de formulário
         return jsonify({'success': False, 'message': 'Envie o formulário pela página de cadastro.'}), 415
@@ -796,10 +880,63 @@ def cadastro_foto():
     db.session.commit()
     return jsonify({'success': True, 'message': 'Foto recebida! Obrigado.'})
 
-@app.route('/recadastro')
+# ==================== RECADASTRO DO SEMESTRE ====================
+# Continuar = confere os dados (gravados na hora, regras do cadastro) + aceita o regulamento.
+# Desativar = fica inativo: sai do ranking e das campanhas, e volta por esta mesma tela, quando quiser.
+
+@app.route('/recadastro', methods=['GET', 'POST'])
 @user_required
 def recadastro():
-    return render_template('recadastro.html', user=get_current_user(), regulamento=TEXTO_DEMO)
+    user = get_current_user()
+    periodo = periodo_aberto()
+    if request.method == 'GET':
+        if not precisa_recadastro(user):
+            return redirect(url_for('dashboard'))
+        return render_template('recadastro.html', user=user, periodo=periodo, regulamento=regulamento_texto(),
+                               valores=valores_dados(user, alteracao_pendente(user)))
+
+    if not request.is_json:  # JSON exige preflight em outra origem: barra envio forjado de formulário
+        return jsonify({'success': False, 'message': 'Envie pela tela Recadastro.'}), 415
+    if not precisa_recadastro(user):  # já respondeu neste período (ou clique duplo)
+        return jsonify({'success': False, 'message': 'Seu recadastro já foi confirmado.',
+                        'redirect': url_for('dashboard')}), 409
+    enviados = request.get_json(silent=True) or {}
+    agora = datetime.now(timezone.utc).replace(tzinfo=None)  # UTC, como o resto
+
+    if enviados.get('resposta') == 'desativar':
+        if not user.ativo:
+            return jsonify({'success': False, 'message': 'Seu cadastro já está pausado.'}), 409
+        user.ativo = False
+        db.session.add(RespostaRecadastro(user_id=user.id, periodo_id=periodo.id if periodo else None,
+                                          resposta='desativar'))
+        db.session.commit()
+        return jsonify({'success': True, 'redirect': url_for('recadastro')})
+    if enviados.get('resposta') != 'continuar':
+        return jsonify({'success': False, 'message': 'Resposta inválida.'}), 400
+
+    campos, erro = validar_cadastro({**{c: enviados.get(c) for c in CAMPOS_EDITAVEIS}, 'nome': user.name}, admin=True)
+    if erro:
+        return jsonify({'success': False, 'campo': erro[0], 'message': erro[1]}), 400
+    # No recadastro os dados de contato são obrigatórios (o admin=True acima deixa todos opcionais)
+    vazio = next((c for c in CAMPOS_EDITAVEIS if c != 'instagram' and not campos[c]), None)
+    if vazio:
+        return jsonify({'success': False, 'campo': vazio, 'message': f'Preencha o campo {CAMPOS_EDITAVEIS[vazio]}.'}), 400
+    if enviados.get('termos') is not True:
+        return jsonify({'success': False, 'campo': 'termos', 'message': 'Para continuar, aceite o regulamento.'}), 400
+
+    mudancas = {CAMPOS_EDITAVEIS[c]: [exibir_dado(c, getattr(user, c)), exibir_dado(c, campos[c])]
+                for c in CAMPOS_EDITAVEIS if campos[c] != getattr(user, c)}
+    for campo in CAMPOS_EDITAVEIS:
+        setattr(user, campo, campos[campo])
+    pendente = alteracao_pendente(user)
+    if pendente:  # o formulário veio preenchido com ela: o recadastro a substitui
+        db.session.delete(pendente)
+    user.ativo = True
+    db.session.add(RespostaRecadastro(user_id=user.id, periodo_id=periodo.id if periodo else None, resposta='continuar',
+                                      mudancas=json.dumps(mudancas, ensure_ascii=False) if mudancas else None,
+                                      termos_aceitos_em=agora))
+    db.session.commit()
+    return jsonify({'success': True, 'redirect': url_for('dashboard', recadastro='ok')})
 
 @app.route('/campanhas')
 @user_required
@@ -840,6 +977,8 @@ def inscrever_campanha(campanha_id):
         return jsonify({'success': False, 'message': 'Campanha não encontrada.'}), 404
     if escolhida.situacao != 'ativa':
         return jsonify({'success': False, 'message': 'As inscrições desta campanha estão fechadas.'}), 409
+    if escolhida.lotada:
+        return jsonify({'success': False, 'message': 'As vagas desta campanha acabaram.'}), 409
 
     user_id = get_current_user().id
     if not InscricaoCampanha.query.filter_by(user_id=user_id, campanha_id=campanha_id).first():
@@ -930,9 +1069,21 @@ def trocar_foto(user, nome):
     db.session.commit()
     apagar_foto(antigo)
 
+def apagar_arquivo(pasta, arquivo):
+    """Sempre chamada DEPOIS do commit. Se falhar (no Windows, arquivo aberto por um download ou antivírus),
+    não pode virar "Erro ao excluir" de algo que já saiu do banco: registra e segue.
+    shortcut: o arquivo que falhou fica órfão em disco; limpar à mão se o log acusar muitos."""
+    if not arquivo:
+        return
+    try:
+        os.remove(os.path.join(pasta, arquivo))
+    except FileNotFoundError:
+        pass
+    except OSError as erro:
+        app.logger.warning('Arquivo não apagado (%s): %s', os.path.join(pasta, arquivo), erro)
+
 def apagar_foto(arquivo):
-    if arquivo and os.path.exists(os.path.join(FOTOS_DIR, arquivo)):
-        os.remove(os.path.join(FOTOS_DIR, arquivo))
+    apagar_arquivo(FOTOS_DIR, arquivo)
 
 def enviar_foto(arquivo, cache='private, no-cache'):
     """Foto de database/fotos/ (pasta não pública). no-cache revalida pelo ETag: troca de foto aparece na hora."""
@@ -971,6 +1122,10 @@ def linhas_alteracao(alteracao):
 def alteracao_pendente(user):
     return next((a for a in reversed(user.alteracoes) if a.status == 'pendente'), None)
 
+def valores_dados(user, pendente):
+    """Valores do formulário de dados: a alteração pendente, se houver, senão o que está gravado."""
+    return {c: exibir_dado(c, (pendente.campos if pendente else {}).get(c, getattr(user, c))) for c in CAMPOS_EDITAVEIS}
+
 @app.route('/dados', methods=['GET', 'POST'])
 @user_required
 def dados_pessoais():
@@ -981,8 +1136,7 @@ def dados_pessoais():
         return render_template('dados.html', user=user, pendente=pendente,
                                recusada=ultima if ultima and ultima.status == 'recusado' else None,
                                linhas=linhas_alteracao(pendente) if pendente else [],
-                               valores={c: exibir_dado(c, (pendente.campos if pendente else {}).get(c, getattr(user, c)))
-                                        for c in CAMPOS_EDITAVEIS})
+                               valores=valores_dados(user, pendente))
 
     if not request.is_json:  # JSON exige preflight em outra origem: barra envio forjado de formulário
         return jsonify({'success': False, 'message': 'Envie pela tela Dados Pessoais.'}), 415
@@ -1014,7 +1168,7 @@ def cancelar_alteracao():
 @app.route('/regulamento')
 @user_required
 def regulamento():
-    return render_template('regulamento.html', regulamento=TEXTO_DEMO)
+    return render_template('regulamento.html', regulamento=regulamento_texto())
 
 def enviar_card(user, baixar):
     if not user.card or not os.path.exists(os.path.join(CARDS_DIR, user.card)):
@@ -1027,8 +1181,7 @@ def enviar_card(user, baixar):
     return resposta
 
 def apagar_card(arquivo):
-    if arquivo and os.path.exists(os.path.join(CARDS_DIR, arquivo)):
-        os.remove(os.path.join(CARDS_DIR, arquivo))
+    apagar_arquivo(CARDS_DIR, arquivo)
 
 @app.route('/meu-card')
 @user_required
@@ -1091,7 +1244,7 @@ def admin_dashboard():
     }
     
     # Para o "Novo Embaixador" já entrar numa campanha: só as que ainda aceitam participantes
-    campanhas = [c for c in Campanha.query.order_by(Campanha.inicio) if c.situacao != 'encerrada']
+    campanhas = [c for c in Campanha.query.order_by(Campanha.inicio) if c.situacao != 'encerrada' and not c.lotada]
     return render_template('admin/dashboard.html', admin=admin, users=users, stats=stats, campanhas=campanhas)
 
 @app.route('/admin/api/users')
@@ -1161,6 +1314,8 @@ def admin_create_user():
             pass
         if campanha is None or campanha.situacao == 'encerrada':
             return jsonify({'success': False, 'message': 'Escolha uma campanha que ainda não terminou.'}), 400
+        if campanha.lotada:
+            return jsonify({'success': False, 'message': CAMPANHA_LOTADA}), 409
     
     try:
         hashed_password = generate_password_hash(password)
@@ -1172,8 +1327,7 @@ def admin_create_user():
             password=hashed_password,
             coupon=coupon,
             total_sales=0.0,
-            total_lists=0,
-            goal=50000.0
+            total_lists=0
         )
         
         db.session.add(new_user)
@@ -1232,7 +1386,6 @@ def admin_update_user(user_id):
         # Guardar valores anteriores para cálculo de histórico
         old_total_sales = float(user.total_sales or 0.0)
         old_total_lists = int(user.total_lists or 0)
-        old_goal = float(user.goal or 0.0)
 
         # Validar e atualizar cupom se fornecido
         if 'coupon' in data:
@@ -1252,34 +1405,27 @@ def admin_update_user(user_id):
             user.total_sales = float(data['total_sales'])
         if 'total_lists' in data:
             user.total_lists = int(data['total_lists'])
-        if 'goal' in data:
-            user.goal = float(data['goal'])
 
         # Calcular deltas apenas para campos efetivamente alterados
         new_total_sales = float(user.total_sales or 0.0)
         new_total_lists = int(user.total_lists or 0)
-        new_goal = float(user.goal or 0.0)
 
         delta_sales = 0.0
         delta_lists = 0
-        delta_goal = 0.0
 
         if 'total_sales' in data and new_total_sales != old_total_sales:
             delta_sales = new_total_sales - old_total_sales
         if 'total_lists' in data and new_total_lists != old_total_lists:
             delta_lists = new_total_lists - old_total_lists
-        if 'goal' in data and new_goal != old_goal:
-            delta_goal = new_goal - old_goal
 
         # Se houve alguma alteração relevante, registrar histórico
-        if any([delta_sales != 0.0, delta_lists != 0, delta_goal != 0.0]):
+        if delta_sales != 0.0 or delta_lists != 0:
             admin = get_current_admin()
             history_entry = UserHistory(
                 user_id=user.id,
                 admin_id=admin.id if admin else None,
                 delta_total_sales=delta_sales,
-                delta_total_lists=delta_lists,
-                delta_goal=delta_goal
+                delta_total_lists=delta_lists
             )
             db.session.add(history_entry)
         
@@ -1495,7 +1641,18 @@ def admin_delete_user(user_id):
 def resumo_embaixador(u):
     return {'id': u.id, 'nome': u.name, 'cpf': u.cpf, 'cupom': u.coupon, 'email': u.email,
             'telefone': formatar_telefone(u.telefone), 'faculdade': u.faculdade, 'foto': bool(u.foto),
-            'vendas': u.total_sales or 0, 'campanhas': sum(1 for i in u.inscricoes if i.status == 'aprovado')}
+            'vendas': u.total_sales or 0, 'campanhas': sum(1 for i in u.inscricoes if i.status == 'aprovado'),
+            'ativo': u.ativo}
+
+SITUACAO_RECADASTRO = {'confirmou': 'Confirmou', 'desativou': 'Desativou', 'sem_resposta': 'Não respondeu',
+                       'inativo': 'Inativo'}
+
+def resumo_recadastro(u, periodo):
+    situacao, resposta = situacao_recadastro(u, periodo)
+    return {'id': u.id, 'nome': u.name, 'cpf': u.cpf, 'foto': bool(u.foto), 'situacao': situacao,
+            'situacao_rotulo': SITUACAO_RECADASTRO[situacao],
+            'respondido_em': data_hora(resposta.created_at) if resposta else '',
+            'campos': ', '.join(resposta.linhas) if resposta else ''}
 
 def resumo_pedido(p):
     return {'id': p.id, 'nome': p.nome, 'cpf': p.cpf, 'email': p.email, 'telefone': formatar_telefone(p.telefone),
@@ -1511,7 +1668,11 @@ def admin_embaixadores():
                              'foto': bool(a.user.foto), 'enviado_em': data_hora(a.created_at),
                              'campos': ', '.join(CAMPOS_EDITAVEIS[c] for c in a.campos)}
                             for a in AlteracaoDados.query.filter_by(status='pendente').order_by(AlteracaoDados.id)]}
-    return render_template('admin/embaixadores.html', admin=get_current_admin(), dados=dados)
+    # Aba Recadastro: o período aberto ou, sem ele, o último (para ver quem respondeu)
+    periodo = periodo_aberto() or PeriodoRecadastro.query.order_by(PeriodoRecadastro.fim.desc(),
+                                                                   PeriodoRecadastro.id.desc()).first()
+    dados['recadastro'] = [resumo_recadastro(u, periodo) for u in User.query.order_by(User.name)] if periodo else []
+    return render_template('admin/embaixadores.html', admin=get_current_admin(), dados=dados, periodo=periodo)
 
 @app.route('/admin/embaixadores/<int:user_id>')
 @admin_required
@@ -1524,7 +1685,8 @@ def admin_embaixador(user_id):
     return render_template('admin/embaixador.html', admin=get_current_admin(), pessoa=user, nome=user.name,
                            pedido=Cadastro.query.filter_by(cpf=user.cpf).first(),
                            inscricoes=inscricoes, historico=historico, alteracao=alteracao,
-                           linhas_alteracao=linhas_alteracao(alteracao) if alteracao else [])
+                           linhas_alteracao=linhas_alteracao(alteracao) if alteracao else [],
+                           respostas=list(reversed(user.respostas_recadastro)))
 
 @app.route('/admin/pedidos/<int:pedido_id>')
 @admin_required
@@ -1533,7 +1695,7 @@ def admin_pedido(pedido_id):
     user = User.query.filter_by(cpf=pedido.cpf).first()
     if user:  # já liberado: a ficha certa é a do embaixador
         return redirect(url_for('admin_embaixador', user_id=user.id))
-    campanhas = [c for c in Campanha.query.order_by(Campanha.inicio) if c.situacao != 'encerrada']
+    campanhas = [c for c in Campanha.query.order_by(Campanha.inicio) if c.situacao != 'encerrada' and not c.lotada]
     return render_template('admin/embaixador.html', admin=get_current_admin(), pessoa=pedido, nome=pedido.nome,
                            pedido=pedido, campanhas=campanhas)
 
@@ -1642,26 +1804,140 @@ def admin_enviar_card(user_id):
 @admin_required
 def admin_configuracoes():
     numero = configuracao('whatsapp_time')
+    periodo = periodo_aberto()
     return render_template('admin/configuracoes.html', admin=get_current_admin(),
-                           whatsapp=formatar_telefone(numero) if numero else '')
+                           whatsapp=formatar_telefone(numero) if numero else '', meta=meta_vendas(),
+                           regulamento=configuracao('regulamento') or '', regulamento_demo=TEXTO_DEMO,
+                           periodo=periodo, contagem=contagem_recadastro(periodo) if periodo else None)
 
 @app.route('/admin/api/configuracoes', methods=['PUT'])
 @admin_required
 def admin_salvar_configuracoes():
     if not request.is_json:
         return jsonify({'success': False, 'message': 'Envie pela tela de configurações.'}), 415
-    digitos = ''.join(filter(str.isdigit, str((request.get_json(silent=True) or {}).get('whatsapp') or '')))
+    enviados = request.get_json(silent=True) or {}
+    if 'meta' in enviados:
+        try:
+            meta = round(float(enviados['meta']), 2)
+        except (TypeError, ValueError):
+            meta = 0
+        if not 1 <= meta <= 1_000_000_000:  # também barra NaN e infinito
+            return jsonify({'success': False, 'campo': 'meta', 'message': 'Informe uma meta maior que zero.'}), 400
+        salvar_configuracao('meta_vendas', str(meta))
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Meta salva! Vale para todos os embaixadores.'})
+    if 'regulamento' in enviados:  # cada cartão da tela salva só a sua chave
+        texto = str(enviados.get('regulamento') or '').strip()
+        if len(texto) > 20000:
+            return jsonify({'success': False, 'campo': 'regulamento',
+                            'message': 'Regulamento: use no máximo 20.000 caracteres.'}), 400
+        salvar_configuracao('regulamento', texto)
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Regulamento salvo!' if texto
+                        else 'Regulamento apagado: o app volta a mostrar o texto de demonstração.'})
+    digitos = ''.join(filter(str.isdigit, str(enviados.get('whatsapp') or '')))
     if len(digitos) in (12, 13) and digitos.startswith('55'):  # colado com o código do país
         digitos = digitos[2:]
     if digitos and len(digitos) not in (10, 11):
         return jsonify({'success': False, 'campo': 'whatsapp',
                         'message': 'WhatsApp deve ter DDD e número (10 ou 11 dígitos).'}), 400
-    item = db.session.get(Configuracao, 'whatsapp_time') or Configuracao(chave='whatsapp_time')
-    item.valor = digitos or None
-    db.session.add(item)
+    salvar_configuracao('whatsapp_time', digitos)
     db.session.commit()
     return jsonify({'success': True, 'message': 'Configurações salvas!' if digitos
                     else 'WhatsApp removido: o link sai do menu dos embaixadores.'})
+
+def salvar_configuracao(chave, valor):
+    item = db.session.get(Configuracao, chave) or Configuracao(chave=chave)
+    item.valor = valor or None
+    db.session.add(item)
+
+# ---- Recadastro (admin): período em Configurações, situação na lista e na ficha ----
+
+def situacao_recadastro(user, periodo):
+    """(situação, resposta) do embaixador no período: confirmou | desativou | sem_resposta | inativo."""
+    resposta = resposta_no_periodo(user, periodo)
+    if not user.ativo:
+        return 'inativo' if resposta is None or resposta.resposta != 'desativar' else 'desativou', resposta
+    if resposta is None:
+        return 'sem_resposta', None
+    return ('confirmou' if resposta.resposta == 'continuar' else 'desativou'), resposta
+
+def contagem_recadastro(periodo):
+    contagem = Counter(situacao_recadastro(u, periodo)[0] for u in User.query)
+    return {'confirmou': contagem['confirmou'], 'desativou': contagem['desativou'] + contagem['inativo'],
+            'sem_resposta': contagem['sem_resposta']}
+
+def ler_periodo(enviados, parcial=False):
+    """Nome e prazo do período. Retorna (dados, None) ou (None, (campo, mensagem))."""
+    dados = {}
+    if not parcial or 'nome' in enviados:
+        nome = ' '.join(str(enviados.get('nome') or '').split())
+        if not nome or len(nome) > 20:
+            return None, ('nome', 'Dê um nome ao recadastro, como 2027.1 (até 20 caracteres).')
+        dados['nome'] = nome
+    if not parcial or 'fim' in enviados:
+        try:
+            fim = datetime.strptime(str(enviados.get('fim') or '').strip(), '%d/%m/%Y').date()
+        except ValueError:
+            return None, ('fim', 'Informe o prazo no formato dd/mm/aaaa.')
+        if fim < hoje_brasil():
+            return None, ('fim', 'O prazo não pode ser uma data que já passou.')
+        dados['fim'] = fim
+    return dados, None
+
+@app.route('/admin/api/recadastro', methods=['POST'])
+@admin_required
+def admin_abrir_recadastro():
+    if not request.is_json:
+        return jsonify({'success': False, 'message': 'Envie pela tela de configurações.'}), 415
+    if periodo_aberto():
+        return jsonify({'success': False, 'message': 'Já existe um recadastro aberto. Encerre-o antes.'}), 409
+    dados, erro = ler_periodo(request.get_json(silent=True) or {})
+    if erro:
+        return jsonify({'success': False, 'campo': erro[0], 'message': erro[1]}), 400
+    db.session.add(PeriodoRecadastro(inicio=hoje_brasil(), **dados))
+    db.session.commit()
+    return jsonify({'success': True, 'message': f'Recadastro {dados["nome"]} aberto!'}), 201
+
+@app.route('/admin/api/recadastro/<int:periodo_id>', methods=['PUT'])
+@admin_required
+def admin_editar_recadastro(periodo_id):
+    if not request.is_json:
+        return jsonify({'success': False, 'message': 'Envie pela tela de configurações.'}), 415
+    periodo = db.session.get(PeriodoRecadastro, periodo_id)
+    if periodo is None or not periodo.aberto:
+        return jsonify({'success': False, 'message': 'Este recadastro não está aberto.'}), 404
+    enviados = request.get_json(silent=True) or {}
+    if enviados.get('encerrar') is True:
+        # Prazo = ontem: sai do ar na hora (aberto exige fim >= hoje). Aberto e encerrado no mesmo dia
+        # fica registrado como de ontem, para as datas não ficarem invertidas.
+        periodo.fim = hoje_brasil() - timedelta(days=1)
+        periodo.inicio = min(periodo.inicio, periodo.fim)
+        db.session.commit()
+        return jsonify({'success': True, 'message': f'Recadastro {periodo.nome} encerrado.'})
+    dados, erro = ler_periodo(enviados, parcial=True)
+    if erro:
+        return jsonify({'success': False, 'campo': erro[0], 'message': erro[1]}), 400
+    for campo, valor in dados.items():
+        setattr(periodo, campo, valor)
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Recadastro atualizado!'})
+
+@app.route('/admin/api/embaixadores/<int:user_id>/ativo', methods=['PUT'])
+@admin_required
+def admin_ativar_embaixador(user_id):
+    if not request.is_json:
+        return jsonify({'success': False, 'message': 'Envie pela ficha do embaixador.'}), 415
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify({'success': False, 'message': 'Embaixador não encontrado.'}), 404
+    ativo = (request.get_json(silent=True) or {}).get('ativo')
+    if not isinstance(ativo, bool):
+        return jsonify({'success': False, 'message': 'Informe ativo: true ou false.'}), 400
+    user.ativo = ativo
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Embaixador reativado.' if ativo
+                    else 'Embaixador inativado: sai do ranking e só vê o Recadastro.'})
 
 @app.route('/admin/api/pedidos/<int:pedido_id>', methods=['DELETE'])
 @admin_required
@@ -1706,13 +1982,19 @@ def validar_campanha(data):
             return None, f'Informe a data de {rotulo}.'
     if campos['fim'] < campos['inicio']:
         return None, 'A data de fim deve ser igual ou posterior à de início.'
+    try:
+        campos['vagas'] = int(data.get('vagas'))
+    except (TypeError, ValueError):
+        campos['vagas'] = 0
+    if not 1 <= campos['vagas'] <= 9999:
+        return None, 'Informe as vagas: de 1 a 9999 embaixadores.'
     return campos, None
 
 def serializar_campanha(c):
     contagem = Counter(i.status for i in c.inscricoes)
     return {'id': c.id, 'titulo': c.titulo, 'resumo': c.resumo, 'premio': c.premio, 'tarefa': c.tarefa,
             'rede': c.rede, 'descricao': c.descricao, 'inicio': c.inicio.isoformat(), 'fim': c.fim.isoformat(),
-            'situacao': c.situacao, 'aprovados': contagem['aprovado'], 'pendentes': contagem['pendente'],
+            'vagas': c.vagas, 'situacao': c.situacao, 'aprovados': contagem['aprovado'], 'pendentes': contagem['pendente'],
             'recusados': contagem['recusado']}
 
 def serializar_inscricao(i):
@@ -1755,6 +2037,9 @@ def admin_editar_campanha(campanha_id):
     campos, erro = validar_campanha(request.get_json(silent=True))
     if erro:
         return jsonify({'success': False, 'message': erro}), 400
+    if campos['vagas'] < campanha.participantes:
+        return jsonify({'success': False, 'message': f'Já há {campanha.participantes} aprovados: as vagas '
+                                                     'não podem ser menos que isso.'}), 400
     for chave, valor in campos.items():
         setattr(campanha, chave, valor)
     db.session.commit()
@@ -1792,6 +2077,8 @@ def admin_adicionar_participante(campanha_id):
     if user is None:
         return jsonify({'success': False, 'message': 'Escolha um embaixador.'}), 400
     inscricao = InscricaoCampanha.query.filter_by(user_id=user.id, campanha_id=campanha.id).first()
+    if campanha.lotada and not (inscricao and inscricao.status == 'aprovado'):
+        return jsonify({'success': False, 'message': CAMPANHA_LOTADA}), 409
     if inscricao is None:
         inscricao = InscricaoCampanha(user_id=user.id, campanha_id=campanha.id)
         db.session.add(inscricao)
@@ -1807,6 +2094,8 @@ def admin_decidir_inscricao(inscricao_id):
     status = (request.get_json(silent=True) or {}).get('status')
     if status not in INSCRICAO_STATUS:
         return jsonify({'success': False, 'message': 'Situação inválida.'}), 400
+    if status == 'aprovado' and inscricao.status != 'aprovado' and inscricao.campanha.lotada:
+        return jsonify({'success': False, 'message': CAMPANHA_LOTADA}), 409
     inscricao.status = status
     db.session.commit()
     mensagens = {'aprovado': 'Participação aprovada!', 'recusado': 'Participação recusada.',
@@ -1826,10 +2115,7 @@ def admin_video_inscricao(inscricao_id):
     return resposta
 
 def apagar_video(inscricao):
-    if inscricao.video:
-        caminho = os.path.join(VIDEOS_DIR, inscricao.video)
-        if os.path.exists(caminho):
-            os.remove(caminho)
+    apagar_arquivo(VIDEOS_DIR, inscricao.video)
 
 @app.route('/admin/api/inscricoes/<int:inscricao_id>', methods=['DELETE'])
 @admin_required
@@ -2043,11 +2329,30 @@ def semear_campanhas_demo():
         db.session.add(Campanha(**CAMPANHA_DEMO, inicio=hoje, fim=hoje + timedelta(days=60)))
     db.session.commit()
 
+def migrate_campanha_add_vagas():
+    from sqlalchemy import inspect, text
+    if 'vagas' not in [c['name'] for c in inspect(db.engine).get_columns('campanha')]:
+        with db.engine.begin() as conexao:
+            conexao.execute(text('ALTER TABLE campanha ADD COLUMN vagas INTEGER'))
+
 def migrate_user_add_card():
     from sqlalchemy import inspect, text
     if 'card' not in [c['name'] for c in inspect(db.engine).get_columns('user')]:
         with db.engine.begin() as conexao:
             conexao.execute(text('ALTER TABLE "user" ADD COLUMN card VARCHAR(100)'))
+
+def migrate_user_add_ativo():
+    from sqlalchemy import inspect, text
+    if 'ativo' not in [c['name'] for c in inspect(db.engine).get_columns('user')]:
+        with db.engine.begin() as conexao:
+            conexao.execute(text('ALTER TABLE "user" ADD COLUMN ativo BOOLEAN NOT NULL DEFAULT TRUE'))
+
+def migrate_configuracao_valor_text():
+    """configuracao.valor era VARCHAR(500); o regulamento é maior. O SQLite não impõe o tamanho, o PostgreSQL sim."""
+    from sqlalchemy import text
+    if db.engine.dialect.name == 'postgresql':
+        with db.engine.begin() as conexao:
+            conexao.execute(text('ALTER TABLE configuracao ALTER COLUMN valor TYPE TEXT'))
 
 def migrate_inscricao_add_video():
     """Colunas do vídeo da campanha em bancos criados antes delas."""
@@ -2066,12 +2371,15 @@ def create_tables():
         migrate_email_to_cpf()
         campanha_nova = not inspect(db.engine).has_table('campanha')
         db.create_all()
+        migrate_campanha_add_vagas()
         if campanha_nova:
             semear_campanhas_demo()
         migrate_user_add_foto()
         if migrate_user_add_contato():
             preencher_contato_dos_pedidos()
         migrate_user_add_card()
+        migrate_user_add_ativo()
+        migrate_configuracao_valor_text()
         migrate_inscricao_add_video()
         migrate_user_history_add_list_fields()
         create_default_admin()

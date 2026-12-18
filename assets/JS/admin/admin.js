@@ -29,12 +29,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
-    // Dashboard functionality
-    const menuToggle = document.getElementById('menuToggle');
-    if (menuToggle) {
-        menuToggle.addEventListener('click', toggleSidebar);
-    }
-    
     // Search functionality
     const searchInput = document.getElementById('searchInput');
     if (searchInput) {
@@ -90,16 +84,10 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // Currency input formatting
         const salesInput = document.getElementById('editSales');
-        const goalInput = document.getElementById('editGoal');
         
         if (salesInput) {
             salesInput.addEventListener('input', formatCurrencyInput);
             salesInput.addEventListener('blur', formatCurrencyBlur);
-        }
-        
-        if (goalInput) {
-            goalInput.addEventListener('input', formatCurrencyInput);
-            goalInput.addEventListener('blur', formatCurrencyBlur);
         }
     }
 
@@ -200,14 +188,6 @@ function togglePassword() {
 }
 
 // ==================== DASHBOARD FUNCTIONS ====================
-
-function toggleSidebar() {
-    const sidebar = document.querySelector('.sidebar');
-    const mainContent = document.querySelector('.main-content');
-    
-    sidebar.classList.toggle('show');
-    mainContent.classList.toggle('expanded');
-}
 
 function getSearchTerm() {
     const searchInput = document.getElementById('searchInput');
@@ -580,8 +560,8 @@ function updateUsersTable(users) {
             emptyMessage = 'Nenhum embaixador com vendas nos últimos 6 meses.';
         }
         tbody.innerHTML = `
-            <tr>
-                <td colspan="6" class="history-empty">${emptyMessage}</td>
+            <tr role="row">
+                <td colspan="6" class="history-empty" role="cell">${emptyMessage}</td>
             </tr>
         `;
         return;
@@ -610,8 +590,8 @@ function updateUsersTable(users) {
         }
 
         return `
-        <tr data-user-id="${user.id}">
-            <td>
+        <tr data-user-id="${user.id}" role="row">
+            <td role="cell">
                 <div class="user-info">
                     ${avatarEmbaixador(user.name, fotoEmbaixador(user))}
                     <div class="user-details">
@@ -620,19 +600,19 @@ function updateUsersTable(users) {
                     </div>
                 </div>
             </td>
-            <td>
+            <td role="cell">
                 <span class="coupon-badge">${escapeHtml(user.coupon)}</span>
             </td>
-            <td>
+            <td role="cell">
                 <div class="sales-cell">
                     <span class="sales-value">${formatCurrency(user.total_sales)}</span>
                     ${periodHint}
                 </div>
             </td>
-            <td>
+            <td role="cell" data-rotulo="Listas">
                 <span class="lists-value">${user.total_lists}</span>
             </td>
-            <td>
+            <td role="cell" data-rotulo="Meta">
                 <div class="progress-cell">
                     <div class="mini-progress">
                         <div class="mini-progress-bar" style="width: ${progressPct.toFixed(1)}%"></div>
@@ -640,12 +620,13 @@ function updateUsersTable(users) {
                     <span class="progress-text">${progressPct.toFixed(1)}%</span>
                 </div>
             </td>
-            <td>
+            <td role="cell">
                 <div class="action-buttons">
                     <button type="button" class="action-btn add-list" onclick="openAddListModal(${user.id}, '${nameForOnclick}')" title="Cadastrar lista">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                         </svg>
+                        <span class="acao-rotulo">Registrar lista</span>
                     </button>
                     <button type="button" class="action-btn edit" onclick="openEditModal(${user.id})" title="Editar">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1159,7 +1140,6 @@ async function openEditModal(userId) {
         document.getElementById('editCouponInput').value = user.coupon;
         document.getElementById('editSales').value = formatCurrency(user.total_sales);
         document.getElementById('editLists').value = user.total_lists;
-        document.getElementById('editGoal').value = formatCurrency(user.goal);
         
         modal.classList.add('show');
     } catch (error) {
@@ -1180,7 +1160,6 @@ async function handleEditSubmit(e) {
     const couponValue = document.getElementById('editCouponInput').value.trim().toUpperCase();
     const salesValue = parseCurrency(document.getElementById('editSales').value);
     const listsValue = parseInt(document.getElementById('editLists').value) || 0;
-    const goalValue = parseCurrency(document.getElementById('editGoal').value);
     
     if (!couponValue) {
         showToast('O cupom é obrigatório!', 'error');
@@ -1206,8 +1185,7 @@ async function handleEditSubmit(e) {
             body: JSON.stringify({
                 coupon: couponValue,
                 total_sales: salesValue,
-                total_lists: listsValue,
-                goal: goalValue
+                total_lists: listsValue
             })
         });
         

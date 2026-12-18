@@ -139,6 +139,37 @@
         });
     }
 
+    // Recadastro: "Desativar cadastro por enquanto" → confirmação → fica inativo e a tela vira "pausado"
+    const desativar = document.getElementById('desativarCadastro');
+    const pausar = document.getElementById('confirmarDesativar');
+    if (desativar && pausar) {
+        const sim = pausar.querySelector('[data-confirmar]');
+        const erro = pausar.querySelector('.janela-erro');
+        desativar.addEventListener('click', () => { erro.hidden = true; pausar.showModal(); });
+        pausar.addEventListener('click', (e) => { if (e.target === pausar) pausar.close(); });
+        sim.addEventListener('click', async () => {
+            sim.disabled = true;
+            try {
+                const r = await fetch(pausar.dataset.url, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"resposta":"desativar"}',
+                });
+                const dados = await r.json().catch(() => ({}));
+                if (dados.redirect) { location.href = dados.redirect; return; }
+                throw new Error(dados.message || 'Não foi possível pausar. Tente de novo.');
+            } catch (falha) {
+                erro.textContent = falha instanceof TypeError ? 'Sem conexão. Tente de novo.' : falha.message;
+                erro.hidden = false; // dentro da janela: o toast ficaria atrás do fundo escuro
+                sim.disabled = false;
+            }
+        });
+    }
+
+    // Volta do Recadastro confirmado (/dashboard?recadastro=ok): avisa e limpa o endereço
+    if (new URLSearchParams(location.search).get('recadastro') === 'ok') {
+        avisar('Participação confirmada! Bom semestre.');
+        history.replaceState(null, '', location.pathname);
+    }
+
     // "Enviar vídeo para o time" (Figma 72:91) → seletor de arquivo → envio com progresso → "Obrigada por participar!"
     const videoBotao = document.getElementById('enviarVideo');
     const videoInput = document.getElementById('videoInput');
