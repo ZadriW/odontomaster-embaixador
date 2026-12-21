@@ -107,11 +107,11 @@
             }
             if (aba === 'pedidos') {
                 return `<tr data-href="${href}"><td>${pessoa}</td><td>${contato(p)}</td>
-                    <td>${p.faculdade ? esc(p.faculdade) : nada}</td>
+                    <td>${p.faculdade ? esc(p.faculdade) : nada}${p.semestre ? ` · ${p.semestre}º sem.` : ''}</td>
                     <td class="periodo">${esc(p.enviado_em)}</td></tr>`;
             }
             return `<tr data-href="${href}"><td>${pessoa}</td><td>${contato(p)}</td>
-                <td>${p.faculdade ? esc(p.faculdade) : nada}</td>
+                <td>${p.faculdade ? esc(p.faculdade) : nada}${p.semestre ? ` · ${p.semestre}º sem.` : ''}</td>
                 <td><span class="coupon-badge">${esc(p.cupom)}</span></td>
                 <td><span class="lists-value">${p.campanhas}</span></td></tr>`;
         }

@@ -127,6 +127,7 @@
                 <dl>
                     {{ item('Nascimento', pessoa.nascimento and pessoa.nascimento.strftime('%d/%m/%Y') ~ ' · ' ~ (pessoa.nascimento|idade) ~ ' anos') }}
                     {{ item('Faculdade', pessoa.faculdade) }}
+                    {{ item('Semestre', pessoa.semestre and pessoa.semestre ~ 'º') }}
                     {{ item('CPF', pessoa.cpf) }}
                 </dl>
             </section>
@@ -135,6 +136,7 @@
                 <h3 id="enderecoTitulo">Endereço</h3>
                 <dl>
                     {{ item('Endereço', pessoa.endereco) }}
+                    {{ item('Número', pessoa.numero) }}
                     {{ item('Bairro', pessoa.bairro) }}
                     {{ item('CEP', pessoa.cep) }}
                 </dl>
@@ -179,12 +181,13 @@
                 </div>
             </section>
 
-            {% set progresso = (pessoa.total_sales / pessoa.goal * 100) if pessoa.goal else 0 %}
+            {% set vendas_ano, listas_ano = pessoa.totais() %}
+            {% set progresso = (vendas_ano / pessoa.goal * 100) if pessoa.goal else 0 %}
             <section class="ficha-cartao" aria-labelledby="desempenhoTitulo">
-                <h3 id="desempenhoTitulo">Desempenho</h3>
+                <h3 id="desempenhoTitulo">Desempenho em {{ periodo_atual() }}</h3>
                 <dl>
-                    {{ item('Vendas', 'R$ ' ~ (pessoa.total_sales|moeda)) }}
-                    {{ item('Listas vendidas', pessoa.total_lists|string) }}
+                    {{ item('Vendas', 'R$ ' ~ (vendas_ano|moeda)) }}
+                    {{ item('Listas vendidas', listas_ano|string) }}
                     {{ item('Meta', 'R$ ' ~ (pessoa.goal|moeda)) }}
                     {% call item('Progresso da meta') %}
                     <span class="ficha-progresso">
@@ -363,13 +366,25 @@
                             <div class="input-wrapper sem-icone"><input type="text" id="edInstagram" name="instagram" maxlength="31" value="{{ pessoa.instagram or '' }}" placeholder="@perfil"></div>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label for="edFaculdade">Faculdade</label>
-                        <div class="input-wrapper sem-icone"><input type="text" id="edFaculdade" name="faculdade" maxlength="150" value="{{ pessoa.faculdade or '' }}"></div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edFaculdade">Faculdade</label>
+                            <div class="input-wrapper sem-icone"><input type="text" id="edFaculdade" name="faculdade" maxlength="150" value="{{ pessoa.faculdade or '' }}"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edSemestre">Semestre</label>
+                            <div class="input-wrapper sem-icone"><input type="number" id="edSemestre" name="semestre" inputmode="numeric" min="1" max="12" value="{{ pessoa.semestre or '' }}"></div>
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label for="edEndereco">Endereço completo</label>
-                        <div class="input-wrapper sem-icone"><input type="text" id="edEndereco" name="endereco" maxlength="200" value="{{ pessoa.endereco or '' }}"></div>
+                    <div class="form-row form-row--endereco">
+                        <div class="form-group">
+                            <label for="edEndereco">Endereço completo</label>
+                            <div class="input-wrapper sem-icone"><input type="text" id="edEndereco" name="endereco" maxlength="200" value="{{ pessoa.endereco or '' }}"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edNumero">Número</label>
+                            <div class="input-wrapper sem-icone"><input type="text" id="edNumero" name="numero" maxlength="10" value="{{ pessoa.numero or '' }}"></div>
+                        </div>
                     </div>
                     <div class="form-row">
                         <div class="form-group">

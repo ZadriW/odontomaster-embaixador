@@ -32,12 +32,17 @@
                 {# O CEP vem antes do endereço: ao digitá-lo, rua, cidade e bairro são preenchidos (ViaCEP) #}
                 {{ campo('cep', 'CEP', extra='inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" required', largo=false) }}
                 {{ campo('bairro', 'Bairro', extra='maxlength="100" required', largo=false) }}
-                {{ campo('endereco', 'Endereço Completo', extra='autocomplete="street-address" maxlength="200" required', ajuda=true) }}
+                {# Número à parte da rua: o CEP preenche a rua e o foco vai para o número #}
+                <div class="campo--largo linha-endereco">
+                    {{ campo('endereco', 'Endereço Completo', extra='autocomplete="street-address" maxlength="200" required', largo=false, ajuda=true) }}
+                    {{ campo('numero', 'Número', extra='maxlength="10" placeholder="Ex: 123" required', largo=false) }}
+                </div>
                 {{ campo('email', 'E-mail', tipo='email', extra='autocomplete="email" maxlength="120" spellcheck="false" required') }}
                 {{ campo('cpf', 'CPF', dica='(sem pontuação)', extra='inputmode="numeric" maxlength="14" required', largo=false) }}
                 {{ campo('telefone', 'Telefone', tipo='tel', extra='autocomplete="tel-national" maxlength="15" required', largo=false) }}
-                {{ campo('nascimento', 'Data de Nascimento', extra='inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="dd/mm/aaaa" required', largo=false) }}
+                {{ campo('nascimento', 'Data de Nascimento', extra='inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="dd/mm/aaaa" required') }}
                 {{ campo('faculdade', 'Faculdade', extra='maxlength="150" required', largo=false) }}
+                {{ campo('semestre', 'Semestre', tipo='number', extra='inputmode="numeric" min="1" max="12" placeholder="Ex: 3" required', largo=false) }}
                 {{ campo('instagram', 'Seu Instagram', dica='(Opcional)', extra='autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="31" placeholder="@seuperfil"') }}
 
                 <section class="cartao cartao-texto cartao-regulamento" aria-labelledby="regulamentoTitulo">

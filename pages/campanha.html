@@ -49,9 +49,10 @@
     <p class="texto-recolhido" id="sobreTexto">{{ campanha.descricao }}</p>
     <button type="button" class="ler-mais" aria-expanded="false" aria-controls="sobreTexto">+Ler mais</button>
 </section>
-{# Figma 94:9: dúvida depois de entregar vai para o WhatsApp do time; sem número no admin, some (como no menu) #}
-{% if whatsapp_time() %}
-<a href="{{ whatsapp_time() }}" class="botao botao-largo botao-video botao-whatsapp" target="_blank" rel="noopener">
+{# Figma 94:9: dúvida sobre o vídeo vai para o WhatsApp do time, com a mensagem pronta; sem número no admin, some (como no menu) #}
+{% set whatsapp_video = whatsapp_time('Olá! Sou ' ~ (embaixador.name|nome_curto) ~ '. Já enviei meu vídeo da ' ~ campanha.titulo ~ '!') %}
+{% if whatsapp_video %}
+<a href="{{ whatsapp_video }}" class="botao botao-largo botao-video botao-whatsapp" target="_blank" rel="noopener">
     <img src="{{ url_for('static', filename='img/whatsapp.svg') }}" alt="" width="19" height="19">
     <span>Conversar com o time</span>
 </a>

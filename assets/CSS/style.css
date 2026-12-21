@@ -161,7 +161,7 @@ html:has(.menu-lateral[open]) { overflow: hidden; }
     gap: 4px;
     min-height: 24px;
     /* #00CF26 do Figma dá 1.9:1 sobre o lilás; escurecido para 4.9:1. O ícone mantém o verde da marca */
-    color: color-mix(in srgb, var(--verde) 60%, var(--preto));
+    color: var(--verde-escuro);
     font-size: var(--fs-rotulo);
     font-weight: 600;
     letter-spacing: var(--tracking);
@@ -457,7 +457,9 @@ html:has(.menu-lateral[open]) { overflow: hidden; }
 /* "Enviar vídeo para o time" (Figma 72:219): ícone de 19px, 5px até o texto */
 .botao-video { gap: 5px; }
 .botao-video img { flex: none; }
-.botao-whatsapp img { filter: brightness(0) invert(1); } /* o verde da marca some sobre o azul do botão (Figma 94:9) */
+/* Verde do "Conversar com o time" do menu (Figma 94:191); o #00CF26 puro com texto branco daria 2.1:1 */
+.botao.botao-whatsapp { background: var(--verde-escuro); }
+.botao-whatsapp img { filter: brightness(0) invert(1); } /* ícone branco, como no Figma 94:9 */
 .link-acao--video { margin-top: 16px; color: var(--azul); }
 .aviso-campanha { margin-top: 14px; color: var(--cinza); font-size: var(--fs-rotulo); font-weight: 500; text-align: center; }
 /* "Obrigada por participar!" (Figma 72:283): 101.84 ÷ 3 = 34px, entrelinha 1.06; o cartão vem 14.33px abaixo */
@@ -585,6 +587,7 @@ html:has(.menu-lateral[open]) { overflow: hidden; }
 .campo { display: flex; flex-direction: column; min-width: 0; margin-bottom: 9px; }
 .campo > label { margin-bottom: auto; }
 .campo--largo { grid-column: 1 / -1; }
+.linha-endereco { display: grid; grid-template-columns: minmax(0, 1fr) 6.5em; column-gap: inherit; }
 .campo > label {
     display: block;
     padding-left: 9.33px;
@@ -981,6 +984,7 @@ dialog.janela-texto { padding: 24px 20px 14px; text-align: center; }
 /* Hover só onde existe mouse */
 @media (hover: hover) and (pointer: fine) {
     .botao:hover { background: color-mix(in srgb, var(--azul) 85%, var(--marinho)); }
+    .botao.botao-whatsapp:hover { background: color-mix(in srgb, var(--verde-escuro) 85%, var(--marinho)); }
     .campanha--link:hover { background: color-mix(in srgb, var(--cartao) 92%, var(--azul)); }
     .campanha--participando.campanha--link:hover { background: color-mix(in srgb, var(--verde-cartao) 90%, var(--azul)); }
     .menu-item:hover { background: color-mix(in srgb, var(--cartao) 88%, var(--azul)); }

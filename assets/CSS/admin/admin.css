@@ -1816,6 +1816,11 @@ body {
     gap: 12px;
 }
 
+/* Ficha: o número fica estreito ao lado do endereço, mesmo no celular (cabe "S/N" ou "1234A") */
+.form-row.form-row--endereco {
+    grid-template-columns: minmax(0, 1fr) 7em;
+}
+
 .form-hint-topo {
     margin: -8px 0 20px;
 }
@@ -2872,16 +2877,21 @@ a.user-name:hover {
     padding-inline: 20px;
 }
 
-.config-cartao {
-    max-width: 560px;
+/* Configurações: cartões 2 a 2; em telas estreitas, um embaixo do outro */
+.config-grade {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+@media (max-width: 768px) {
+    .config-grade {
+        grid-template-columns: 1fr;
+    }
 }
 
 .config-cartao form {
     margin-top: 18px;
-}
-
-.config-cartao + .config-cartao {
-    margin-top: 20px;
 }
 
 .form-actions--inicio .btn-secondary {
@@ -2932,3 +2942,38 @@ a.user-name:hover {
     width: auto;
     padding-inline: 28px;
 }
+
+/* ===== Período da seção Listas (ano / semestre) ===== */
+.periodo-form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+.periodo-form label { color: var(--adm-texto-suave); font-size: 0.875rem; font-weight: 600; }
+.periodo-form select {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 2px solid var(--adm-borda-campo);
+    border-radius: 12px;
+    background: var(--adm-base);
+    color: var(--adm-texto);
+    font: 600 0.95rem 'Poppins', sans-serif;
+    cursor: pointer;
+}
+.periodo-form .btn-secondary { flex: none; min-height: 44px; padding: 0 18px; }
+.periodo-form select:focus-visible,
+.periodo-form .btn-secondary:focus-visible { outline: 2px solid var(--adm-foco); outline-offset: 2px; }
+.periodo-aviso {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-left: 4px solid var(--adm-destaque);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--admin-texto-2) 12%, transparent);
+    color: var(--adm-texto);
+    font-size: 0.9rem;
+}
+/* Período passado: registrar lista e editar lançariam hoje, fora do que está na tela */
+.periodo-passado .action-btn.add-list,
+.periodo-passado .action-btn.edit { display: none; }

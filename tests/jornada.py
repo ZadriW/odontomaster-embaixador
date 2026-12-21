@@ -57,9 +57,9 @@ def executar(sandbox):
     # 1. Pedido "Quero ser Embaixador" com foto → aparece no admin, com o selo do menu
     visitante = m.app.test_client()
     r = visitante.post('/cadastro', json={
-        'nome': 'Jéssica Jornada', 'endereco': 'Rua B, 20', 'cep': '01310-100', 'bairro': 'Centro',
+        'nome': 'Jéssica Jornada', 'endereco': 'Rua B', 'numero': '20', 'cep': '01310-100', 'bairro': 'Centro',
         'email': 'jessica@teste.local', 'cpf': cpf.replace('.', '').replace('-', ''), 'telefone': '(11) 91234-5678',
-        'nascimento': '10/03/2001', 'faculdade': 'FOUSP', 'instagram': '@jessica', 'termos': True})
+        'nascimento': '10/03/2001', 'faculdade': 'FOUSP', 'semestre': '4', 'instagram': '@jessica', 'termos': True})
     assert r.status_code in (200, 201) and r.get_json()['success'], r.get_json()
     assert visitante.post('/cadastro/foto', data={'foto': (io.BytesIO(PNG), 'f.png')},
                           content_type='multipart/form-data').status_code in (200, 302)
@@ -124,7 +124,11 @@ def executar(sandbox):
     assert 'Obrigada por participar!' in pagina and 'Regras.' in pagina and 'botao-whatsapp' not in pagina
     assert adm.put('/admin/api/configuracoes', json={'whatsapp': '(11) 91234-5678'}).get_json()['success']
     pagina = emb.get(f'/campanhas/{cid}').get_data(as_text=True)
-    assert 'botao-whatsapp' in pagina and 'href="https://wa.me/5511912345678"' in pagina
+    from urllib.parse import unquote
+    link = re.search(r'href="(https://wa\.me/5511912345678\?text=[^"]+)" class="botao botao-largo botao-video botao-whatsapp"', pagina)
+    assert link, pagina[-1500:]
+    assert unquote(link.group(1).split('text=')[1]) == 'Olá! Sou Jéssica Jornada. Já enviei meu vídeo da Campanha Jornada!'
+    assert 'href="https://wa.me/5511912345678"' in pagina  # o menu continua sem mensagem pronta
     assert adm.put('/admin/api/configuracoes', json={'whatsapp': ''}).get_json()['success']
     baixado = adm.get(f'/admin/inscricoes/{inscricao["id"]}/video')
     assert baixado.status_code == 200 and baixado.data == MP4
@@ -160,8 +164,8 @@ def executar(sandbox):
     assert emb.get('/campanhas').headers['Location'].endswith('/recadastro')
     assert 'value="jessica.nova@teste.local"' in emb.get('/recadastro').get_data(as_text=True)
     corpo = {'resposta': 'continuar', 'email': 'jessica.nova@teste.local', 'telefone': '(11) 97777-6666',
-             'nascimento': '10/10/2000', 'faculdade': 'UFRJ', 'cep': '20000-000', 'bairro': 'Centro',
-             'endereco': 'Rua da Jornada, 5', 'instagram': '', 'termos': True}
+             'nascimento': '10/10/2000', 'faculdade': 'UFRJ', 'semestre': '6', 'cep': '20000-000', 'bairro': 'Centro',
+             'endereco': 'Rua da Jornada', 'numero': 'S/N', 'instagram': '', 'termos': True}
     assert emb.post('/recadastro', json=corpo).get_json()['success']
     with m.app.app_context():
         assert m.db.session.get(m.User, uid).faculdade == 'UFRJ'

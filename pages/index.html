@@ -15,7 +15,7 @@
 {% endblock %}
 
 {% block conteudo %}
-{% set vendas = user.total_sales or 0 %}
+{% set vendas = user.totais()[0] %}{# ano atual: zera em 1º de janeiro #}
 <section class="cartao vendas" aria-labelledby="vendasRotulo">
     <img src="{{ url_for('static', filename='img/tendencia.svg') }}" alt="" class="vendas-icone" width="33" height="22">
     <p class="vendas-valor"><span class="moeda">R$</span><span id="salesValue">{{ ("{:,.0f}" if vendas == vendas|round(0) else "{:,.2f}").format(vendas).replace(",", "X").replace(".", ",").replace("X", ".") }}</span></p>

@@ -15,6 +15,7 @@
     --marinho-800: #0D1640;     /* superfícies do admin */
     --amarelo: #FEE838;         /* estrela do logo; destaque do admin */
     --verde: #00CF26;           /* badge "Você está participando" (Figma 72:200) */
+    --verde-escuro: #007C17;    /* --verde a 60% sobre preto: "Conversar com o time" (4.9:1 sobre --lilas, branco sobre ele 5.4:1) */
     --verde-cartao: #C4F7C2;    /* cartão da campanha em que participa: rgba(107,255,77,.34) do Figma composto sobre --lilas */
     --branco: #FFFFFF;
     --preto: #000000;

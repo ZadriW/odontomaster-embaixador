@@ -3,6 +3,7 @@ from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from functools import wraps
+from urllib.parse import quote
 import json
 import os
 import re
@@ -116,7 +117,28 @@ db = SQLAlchemy(app)
 # ==================== MODELOS ====================
 
 # Modelo de Usuário
-class User(db.Model):
+SEMESTRE_MAX = 12  # teto: o semestre calculado não passa disso, senão o formulário mostraria um valor que ele recusa
+
+class SemestreMixin:
+    """Semestre da faculdade: guarda o que a pessoa informou e quando; avança 1 a cada 6 meses dessa data."""
+    semestre_informado = db.Column(db.Integer, nullable=True)
+    semestre_em = db.Column(db.Date, nullable=True)
+
+    @property
+    def semestre(self):
+        if not self.semestre_informado:
+            return None
+        hoje, em = hoje_brasil(), self.semestre_em
+        meses = (hoje.year - em.year) * 12 + hoje.month - em.month - (hoje.day < em.day)
+        return min(self.semestre_informado + meses // 6, SEMESTRE_MAX)
+
+    @semestre.setter
+    def semestre(self, valor):
+        # Reenviar o mesmo valor (Recadastro, Dados Pessoais) não reinicia a contagem dos 6 meses
+        if valor != self.semestre:
+            self.semestre_informado, self.semestre_em = valor, (hoje_brasil() if valor else None)
+
+class User(SemestreMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
     cpf = db.Column(db.String(14), unique=True, nullable=False)  # CPF com formatação (000.000.000-00)
@@ -133,6 +155,7 @@ class User(db.Model):
     email = db.Column('email_contato', db.String(120), nullable=True)
     telefone = db.Column(db.String(20), nullable=True)    # só dígitos, com DDD
     endereco = db.Column(db.String(200), nullable=True)
+    numero = db.Column(db.String(10), nullable=True)      # número do endereço, à parte da rua ("S/N" vale)
     cep = db.Column(db.String(9), nullable=True)          # 00000-000
     bairro = db.Column(db.String(100), nullable=True)
     nascimento = db.Column(db.Date, nullable=True)
@@ -152,17 +175,22 @@ class User(db.Model):
             'name': self.name,
             'cpf': self.cpf,
             'coupon': self.coupon,
-            'totalSales': self.total_sales,
-            'totalLists': self.total_lists,
+            'totalSales': self.totais()[0],
+            'totalLists': self.totais()[1],
             'goal': self.goal
         }
 
+    def totais(self, chave=None):
+        """(vendas, listas) do período; sem chave, o ano atual (é o que o embaixador vê e o que o admin edita)."""
+        return totais_no_periodo(chave or periodo_atual()).get(self.id, (0.0, 0))
+
 # Pedido de cadastro de um novo embaixador (tela "Quero ser Embaixador").
 # Fica pendente até a Odonto Master liberar o acesso; não cria User sozinho.
-class Cadastro(db.Model):
+class Cadastro(SemestreMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nome = db.Column(db.String(100), nullable=False)
     endereco = db.Column(db.String(200), nullable=False)
+    numero = db.Column(db.String(10), nullable=True)       # nullable: pedidos de antes do campo não têm
     cep = db.Column(db.String(9), nullable=False)          # 00000-000
     bairro = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(120), nullable=False)
@@ -176,9 +204,11 @@ class Cadastro(db.Model):
     termos_aceitos_em = db.Column(db.DateTime, nullable=False)
     created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
 
+# Brasília não tem horário de verão desde 2019; sem isso, num servidor em UTC a campanha virava às 21h
+FUSO_BRASIL = timezone(timedelta(hours=-3))
+
 def hoje_brasil():
-    # Brasília não tem horário de verão desde 2019; sem isso, num servidor em UTC a campanha virava às 21h
-    return datetime.now(timezone(timedelta(hours=-3))).date()
+    return datetime.now(FUSO_BRASIL).date()
 
 # Campanha criada pelo admin. A situação vem das datas: ainda não começou → 'pendente',
 # entre início e fim → 'ativa' (aparece para os embaixadores), fim já passou → 'encerrada'.
@@ -363,21 +393,60 @@ def get_sales_by_user_in_period(start_dt=None, end_dt=None):
         return {}
 
 
+# ---- Períodos (ano e semestre): os valores vêm da soma do histórico, então "zerar" em 1º de janeiro
+# é só o ano novo começar sem lançamentos; os anos anteriores continuam consultáveis no admin.
+# Chaves: '2026' (ano), '2026/1' (jan a jun), '2026/2' (jul a dez).
+
+@app.template_global()
+def periodo_atual():
+    return str(hoje_brasil().year)
+
+def intervalo_periodo(chave):
+    """[início, fim) do período em UTC sem fuso, como o created_at do histórico (CURRENT_TIMESTAMP do SQLite)."""
+    ano, _, semestre = chave.partition('/')
+    meses = {'': (1, 13), '1': (1, 7), '2': (7, 13)}[semestre]
+    inicio, fim = [datetime(int(ano) + (m == 13), 1 if m == 13 else m, 1, tzinfo=FUSO_BRASIL) for m in meses]
+    return [d.astimezone(timezone.utc).replace(tzinfo=None) for d in (inicio, fim)]
+
+def periodos_disponiveis():
+    """Do ano mais recente ao mais antigo com lançamento; cada ano seguido dos semestres que já começaram."""
+    hoje = hoje_brasil()
+    primeiro = db.session.query(func.min(UserHistory.created_at)).scalar()
+    ano_inicial = min(hoje.year, primeiro.replace(tzinfo=timezone.utc).astimezone(FUSO_BRASIL).year if primeiro else hoje.year)
+    chaves = []
+    for ano in range(hoje.year, ano_inicial - 1, -1):
+        chaves.append(str(ano))
+        chaves += [f'{ano}/{s}' for s in (2, 1) if ano < hoje.year or s == 1 or hoje.month >= 7]
+    return chaves
+
+def rotulo_periodo(chave):
+    ano, _, semestre = chave.partition('/')
+    return {'': f'{ano} · ano inteiro', '1': f'{ano}/1 · jan a jun', '2': f'{ano}/2 · jul a dez'}[semestre]
+
+def totais_no_periodo(chave):
+    """{user_id: (vendas, listas)} lançados no período."""
+    inicio, fim = intervalo_periodo(chave)
+    linhas = (db.session.query(UserHistory.user_id, func.sum(UserHistory.delta_total_sales),
+                               func.sum(UserHistory.delta_total_lists))
+              .filter(UserHistory.created_at >= inicio, UserHistory.created_at < fim)
+              .group_by(UserHistory.user_id).all())
+    return {uid: (float(vendas or 0), int(listas or 0)) for uid, vendas, listas in linhas}
+
 def get_sales_last_semester_by_user():
     """Soma as vendas (deltas) de cada embaixador nos últimos 6 meses."""
     cutoff = datetime.now() - timedelta(days=SEMESTER_DAYS)
     return get_sales_by_user_in_period(start_dt=cutoff)
 
 
-def serialize_admin_user(user, semester_sales=0.0):
+def serialize_admin_user(user, semester_sales=0.0, totais=(0.0, 0)):
     return {
         'id': user.id,
         'name': user.name,
         'foto': bool(user.foto),
         'cpf': user.cpf,
         'coupon': user.coupon,
-        'total_sales': user.total_sales,
-        'total_lists': user.total_lists,
+        'total_sales': totais[0],  # do período escolhido no admin (ano atual por padrão)
+        'total_lists': totais[1],
         'goal': user.goal,
         'sales_last_semester': semester_sales,
         'sales_in_period': 0.0
@@ -447,10 +516,12 @@ def regulamento_texto():
     return configuracao('regulamento') or TEXTO_DEMO
 
 @app.template_global()
-def whatsapp_time():
-    """Link do "Conversar com o time" (menu lateral). Sem número configurado no admin, o link não aparece."""
+def whatsapp_time(mensagem=None):
+    """Link do "Conversar com o time", com mensagem pronta opcional. Sem número no admin, o link não aparece."""
     numero = configuracao('whatsapp_time')
-    return f'https://wa.me/55{numero}' if numero else None
+    if not numero:
+        return None
+    return f'https://wa.me/55{numero}' + (f'?text={quote(mensagem)}' if mensagem else '')
 
 def get_current_admin():
     """Retorna o admin atualmente logado ou None"""
@@ -708,8 +779,12 @@ def get_user_coupon():
 def api_ranking_top3():
     """Retorna os 3 usuários com maior total_sales (apenas nome e posição)"""
     try:
-        # Buscar os 3 usuários com maior total_sales, ordenados por total_sales descendente
-        top_users = User.query.filter_by(ativo=True).order_by(User.total_sales.desc()).limit(3).all()
+        # Top 3 do ano atual: em 1º de janeiro recomeça vazio (só entra quem já vendeu no ano)
+        inicio, fim = intervalo_periodo(periodo_atual())
+        vendas = func.sum(UserHistory.delta_total_sales)
+        top_users = (db.session.query(User).join(UserHistory, UserHistory.user_id == User.id)
+                     .filter(User.ativo.is_(True), UserHistory.created_at >= inicio, UserHistory.created_at < fim)
+                     .group_by(User.id).having(vendas > 0).order_by(vendas.desc(), User.id).limit(3).all())
         
         # Preparar dados para retorno (apenas nome e posição)
         ranking = []
@@ -758,7 +833,7 @@ def validar_cadastro(data, admin=False):
     vazio_ok = lambda chave: admin and not texto(chave)
 
     obrigatorios = (('nome', 'Nome completo', 100), ('endereco', 'Endereço completo', 200),
-                    ('bairro', 'Bairro', 100), ('faculdade', 'Faculdade', 150))
+                    ('numero', 'Número', 10), ('bairro', 'Bairro', 100), ('faculdade', 'Faculdade', 150))
     campos = {}
     for chave, rotulo, limite in obrigatorios:
         valor = ' '.join(texto(chave).split())
@@ -818,6 +893,14 @@ def validar_cadastro(data, admin=False):
         if not (datetime(1900, 1, 1).date() <= nascimento < datetime.now().date()):
             return None, ('nascimento', 'Data de nascimento inválida.')
         campos['nascimento'] = nascimento
+
+    semestre = texto('semestre')
+    if not semestre and admin:
+        campos['semestre'] = None
+    elif not re.fullmatch(r'[0-9]{1,2}', semestre) or not 1 <= int(semestre) <= SEMESTRE_MAX:
+        return None, ('semestre', f'Informe o semestre da faculdade, de 1 a {SEMESTRE_MAX}.')
+    else:
+        campos['semestre'] = int(semestre)
 
     instagram = texto('instagram').lstrip('@')
     if instagram and not INSTAGRAM_RE.match(instagram):
@@ -1122,7 +1205,7 @@ CARDS_DIR = os.path.join(basedir, 'database', 'cards')  # fora de images/, que �
 CARD_MAX_BYTES = 15 * 1024 * 1024
 # O que o embaixador pode mudar em "Dados Pessoais". Nome e CPF (o login) só o admin troca.
 CAMPOS_EDITAVEIS = {'email': 'E-mail', 'telefone': 'Telefone', 'nascimento': 'Nascimento', 'instagram': 'Instagram',
-                    'faculdade': 'Faculdade', 'cep': 'CEP', 'bairro': 'Bairro', 'endereco': 'Endereço'}
+                    'faculdade': 'Faculdade', 'semestre': 'Semestre', 'cep': 'CEP', 'bairro': 'Bairro', 'endereco': 'Endereço', 'numero': 'Número'}
 
 def exibir_dado(campo, valor):
     """Valor de contato como a pessoa lê: telefone com máscara, data dd/mm/aaaa, Instagram com @."""
@@ -1253,11 +1336,15 @@ def admin_dashboard():
     admin = get_current_admin()
     users = User.query.order_by(User.id.desc()).all()
     sales_map = get_sales_last_semester_by_user()
+    periodos = periodos_disponiveis()
+    periodo = request.args.get('periodo') if request.args.get('periodo') in periodos else periodo_atual()
+    totais = totais_no_periodo(periodo)
     for user in users:
         user.sales_last_semester = sales_map.get(user.id, 0.0)
+        user.vendas_periodo, user.listas_periodo = totais.get(user.id, (0.0, 0))
     total_users = len(users)
-    total_sales = sum(u.total_sales for u in users)
-    total_lists = sum(u.total_lists for u in users)
+    total_sales = sum(u.vendas_periodo for u in users)
+    total_lists = sum(u.listas_periodo for u in users)
     
     stats = {
         'total_users': total_users,
@@ -1267,15 +1354,21 @@ def admin_dashboard():
     
     # Para o "Novo Embaixador" já entrar numa campanha: só as que ainda aceitam participantes
     campanhas = [c for c in Campanha.query.order_by(Campanha.inicio) if c.situacao != 'encerrada' and not c.lotada]
-    return render_template('admin/dashboard.html', admin=admin, users=users, stats=stats, campanhas=campanhas)
+    inicio, fim = intervalo_periodo(periodo)
+    return render_template('admin/dashboard.html', admin=admin, users=users, stats=stats, campanhas=campanhas,
+                           periodo=periodo, periodos=[(c, rotulo_periodo(c)) for c in periodos],
+                           # registrar lista e editar sempre lançam agora: no período passado, só leitura
+                           periodo_editavel=inicio <= datetime.now(timezone.utc).replace(tzinfo=None) < fim)
 
 @app.route('/admin/api/users')
 @admin_required
 def admin_get_users():
     users = User.query.order_by(User.id.desc()).all()
     sales_map = get_sales_last_semester_by_user()
+    periodo = request.args.get('periodo')
+    totais = totais_no_periodo(periodo if periodo in periodos_disponiveis() else periodo_atual())
     return jsonify([
-        serialize_admin_user(u, sales_map.get(u.id, 0.0))
+        serialize_admin_user(u, sales_map.get(u.id, 0.0), totais.get(u.id, (0.0, 0)))
         for u in users
     ])
 
@@ -1393,8 +1486,8 @@ def admin_get_user(user_id):
         'foto': bool(user.foto),
         'cpf': user.cpf,
         'coupon': user.coupon,
-        'total_sales': user.total_sales,
-        'total_lists': user.total_lists,
+        'total_sales': user.totais()[0],
+        'total_lists': user.totais()[1],
         'goal': user.goal
     })
 
@@ -1405,9 +1498,8 @@ def admin_update_user(user_id):
     data = request.get_json()
     
     try:
-        # Guardar valores anteriores para cálculo de histórico
-        old_total_sales = float(user.total_sales or 0.0)
-        old_total_lists = int(user.total_lists or 0)
+        # O modal mostra e edita os valores do ano atual; a diferença vira um lançamento de agora
+        vendas_ano, listas_ano = user.totais()
 
         # Validar e atualizar cupom se fornecido
         if 'coupon' in data:
@@ -1422,23 +1514,10 @@ def admin_update_user(user_id):
             
             user.coupon = new_coupon
         
-        # Atualizar valores numéricos se fornecidos
-        if 'total_sales' in data:
-            user.total_sales = float(data['total_sales'])
-        if 'total_lists' in data:
-            user.total_lists = int(data['total_lists'])
-
-        # Calcular deltas apenas para campos efetivamente alterados
-        new_total_sales = float(user.total_sales or 0.0)
-        new_total_lists = int(user.total_lists or 0)
-
-        delta_sales = 0.0
-        delta_lists = 0
-
-        if 'total_sales' in data and new_total_sales != old_total_sales:
-            delta_sales = new_total_sales - old_total_sales
-        if 'total_lists' in data and new_total_lists != old_total_lists:
-            delta_lists = new_total_lists - old_total_lists
+        delta_sales = float(data['total_sales']) - vendas_ano if 'total_sales' in data else 0.0
+        delta_lists = int(data['total_lists']) - listas_ano if 'total_lists' in data else 0
+        user.total_sales = float(user.total_sales or 0.0) + delta_sales  # acumulado de todos os anos
+        user.total_lists = int(user.total_lists or 0) + delta_lists
 
         # Se houve alguma alteração relevante, registrar histórico
         if delta_sales != 0.0 or delta_lists != 0:
@@ -1460,8 +1539,8 @@ def admin_update_user(user_id):
                 'id': user.id,
                 'name': user.name,
                 'coupon': user.coupon,
-                'total_sales': user.total_sales,
-                'total_lists': user.total_lists,
+                'total_sales': user.totais()[0],
+                'total_lists': user.totais()[1],
                 'goal': user.goal
             }
         })
@@ -1481,12 +1560,11 @@ def admin_get_user_history(user_id):
     User.query.get_or_404(user_id)
 
     try:
-        history_entries = (
-            UserHistory.query
-            .filter_by(user_id=user_id)
-            .order_by(UserHistory.created_at.desc())
-            .all()
-        )
+        consulta = UserHistory.query.filter_by(user_id=user_id)
+        if request.args.get('periodo') in periodos_disponiveis():  # o período escolhido na seção Listas
+            inicio, fim = intervalo_periodo(request.args['periodo'])
+            consulta = consulta.filter(UserHistory.created_at >= inicio, UserHistory.created_at < fim)
+        history_entries = consulta.order_by(UserHistory.created_at.desc()).all()
 
         return jsonify([
             {
@@ -1595,8 +1673,8 @@ def admin_add_list(user_id):
                 'name': user.name,
                 'cpf': user.cpf,
                 'coupon': user.coupon,
-                'total_sales': user.total_sales,
-                'total_lists': user.total_lists,
+                'total_sales': user.totais()[0],
+                'total_lists': user.totais()[1],
                 'goal': user.goal
             }
         })
@@ -1662,7 +1740,7 @@ def admin_delete_user(user_id):
 
 def resumo_embaixador(u):
     return {'id': u.id, 'nome': u.name, 'cpf': u.cpf, 'cupom': u.coupon, 'email': u.email,
-            'telefone': formatar_telefone(u.telefone), 'faculdade': u.faculdade, 'foto': bool(u.foto),
+            'telefone': formatar_telefone(u.telefone), 'faculdade': u.faculdade, 'semestre': u.semestre, 'foto': bool(u.foto),
             'vendas': u.total_sales or 0, 'campanhas': sum(1 for i in u.inscricoes if i.status == 'aprovado'),
             'ativo': u.ativo}
 
@@ -1678,7 +1756,7 @@ def resumo_recadastro(u, periodo):
 
 def resumo_pedido(p):
     return {'id': p.id, 'nome': p.nome, 'cpf': p.cpf, 'email': p.email, 'telefone': formatar_telefone(p.telefone),
-            'faculdade': p.faculdade, 'foto': bool(p.foto), 'enviado_em': data_hora(p.created_at)}
+            'faculdade': p.faculdade, 'semestre': p.semestre, 'foto': bool(p.foto), 'enviado_em': data_hora(p.created_at)}
 
 @app.route('/admin/embaixadores')
 @admin_required
@@ -2318,7 +2396,7 @@ def migrate_user_add_foto():
         with db.engine.begin() as conexao:
             conexao.execute(text('ALTER TABLE "user" ADD COLUMN foto VARCHAR(100)'))
 
-CAMPOS_CONTATO = ('email', 'telefone', 'endereco', 'cep', 'bairro', 'nascimento', 'faculdade', 'instagram')
+CAMPOS_CONTATO = ('email', 'telefone', 'endereco', 'numero', 'cep', 'bairro', 'nascimento', 'faculdade', 'instagram')
 
 def migrate_user_add_contato():
     """Colunas de contato em user (bancos criados antes delas). Devolve True se acabou de criá-las."""
@@ -2336,6 +2414,7 @@ def migrate_user_add_contato():
 def copiar_contato_do_pedido(user, pedido):
     for campo in CAMPOS_CONTATO:
         setattr(user, campo, getattr(pedido, campo))
+    user.semestre_informado, user.semestre_em = pedido.semestre_informado, pedido.semestre_em
 
 def preencher_contato_dos_pedidos():
     """Embaixadores liberados antes de o contato existir em user: copia do pedido aprovado (mesmo CPF)."""
@@ -2351,11 +2430,39 @@ def semear_campanhas_demo():
         db.session.add(Campanha(**CAMPANHA_DEMO, inicio=hoje, fim=hoje + timedelta(days=60)))
     db.session.commit()
 
+def migrate_add_semestre_numero():
+    """Semestre da faculdade e número do endereço em user e cadastro (bancos criados antes deles)."""
+    from sqlalchemy import inspect, text
+    colunas = {'semestre_informado': 'INTEGER', 'semestre_em': 'DATE', 'numero': 'VARCHAR(10)'}
+    for tabela in ('user', 'cadastro'):
+        existentes = [c['name'] for c in inspect(db.engine).get_columns(tabela)]
+        with db.engine.begin() as conexao:
+            for nome in colunas.keys() - existentes:
+                conexao.execute(text(f'ALTER TABLE "{tabela}" ADD COLUMN {nome} {colunas[nome]}'))
+
 def migrate_campanha_add_vagas():
     from sqlalchemy import inspect, text
     if 'vagas' not in [c['name'] for c in inspect(db.engine).get_columns('campanha')]:
         with db.engine.begin() as conexao:
             conexao.execute(text('ALTER TABLE campanha ADD COLUMN vagas INTEGER'))
+
+# Decisão do cliente: o que foi lançado antes de o histórico existir conta em 01/01/2026 (00h de Brasília)
+SALDO_SEM_DATA = datetime(2026, 1, 1, 3, 0)
+
+def lancar_saldo_sem_data():
+    """Vendas e listas sem lançamento no histórico (bancos de antes dele) viram um lançamento de SALDO_SEM_DATA,
+    para os períodos fecharem com o total. Roda a cada boot, mas depois do 1º a diferença é zero."""
+    somas = {uid: (v or 0, l or 0) for uid, v, l in db.session.query(
+        UserHistory.user_id, func.sum(UserHistory.delta_total_sales), func.sum(UserHistory.delta_total_lists))
+        .group_by(UserHistory.user_id)}
+    for user in User.query:
+        vendas, listas = somas.get(user.id, (0, 0))
+        falta_vendas, falta_listas = (user.total_sales or 0) - vendas, (user.total_lists or 0) - listas
+        if abs(falta_vendas) >= 0.005 or falta_listas:
+            db.session.add(UserHistory(user_id=user.id, delta_total_sales=round(falta_vendas, 2),
+                                       delta_total_lists=falta_listas, delta_goal=0.0,
+                                       list_name='Saldo anterior ao histórico', created_at=SALDO_SEM_DATA))
+    db.session.commit()
 
 def migrate_user_add_card():
     from sqlalchemy import inspect, text
@@ -2393,6 +2500,7 @@ def create_tables():
         migrate_email_to_cpf()
         campanha_nova = not inspect(db.engine).has_table('campanha')
         db.create_all()
+        migrate_add_semestre_numero()  # antes de qualquer consulta do ORM em user/cadastro
         migrate_campanha_add_vagas()
         if campanha_nova:
             semear_campanhas_demo()
@@ -2404,6 +2512,7 @@ def create_tables():
         migrate_configuracao_valor_text()
         migrate_inscricao_add_video()
         migrate_user_history_add_list_fields()
+        lancar_saldo_sem_data()
         create_default_admin()
 
 # Garante que as tabelas existam tanto em ambiente local (execução direta)

@@ -19,8 +19,8 @@ PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
 
 def pedido(cliente, m, cpf, nome='Carla Teste Ficha'):
     """Faz o "Quero ser Embaixador" com foto e devolve o id do pedido."""
-    corpo = {'nome': nome, 'endereco': 'Rua A, 10', 'cep': '01310100', 'bairro': 'Centro', 'email': 'Carla@Teste.local',
-             'cpf': cpf, 'telefone': '(11) 98765-4321', 'nascimento': '17/05/2002', 'faculdade': 'USP',
+    corpo = {'nome': nome, 'endereco': 'Rua A', 'numero': '10', 'cep': '01310100', 'bairro': 'Centro', 'email': 'Carla@Teste.local',
+             'cpf': cpf, 'telefone': '(11) 98765-4321', 'nascimento': '17/05/2002', 'faculdade': 'USP', 'semestre': 5,
              'instagram': '@carla.teste', 'termos': True}
     r = cliente.post('/cadastro', json=corpo)
     assert r.status_code == 201, r.get_json()
@@ -71,7 +71,7 @@ def executar(sandbox):
 
     # Ficha do pedido: todos os dados, foto só para o admin, ações de liberar/recusar
     html = adm.get(f'/admin/pedidos/{p1}').get_data(as_text=True)
-    for trecho in ('carla@teste.local', '(11) 98765-4321', '17/05/2002', '@carla.teste', 'Rua A, 10', '01310-100',
+    for trecho in ('carla@teste.local', '(11) 98765-4321', '17/05/2002', '@carla.teste', 'Rua A', '>10<', '01310-100',
                    'Centro', 'USP', 'Aguardando liberação', 'id="liberarForm"', 'id="recusarModal"', 'Termos aceitos em'):
         assert trecho in html, trecho
     foto = adm.get(f'/admin/pedidos/{p1}/foto')

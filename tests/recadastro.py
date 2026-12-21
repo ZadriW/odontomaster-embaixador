@@ -18,8 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from contrato_api import RAIZ, cpf_valido_livre  # noqa: E402
 
 DADOS = {'email': 'lia@teste.local', 'telefone': '(11) 98765-4321', 'nascimento': '17/05/2002',
-         'instagram': '@lia.recad', 'faculdade': 'USP', 'cep': '01310-100', 'bairro': 'Bela Vista',
-         'endereco': 'Av. Paulista, 1000'}
+         'instagram': '@lia.recad', 'faculdade': 'USP', 'semestre': '2', 'cep': '01310-100', 'bairro': 'Bela Vista',
+         'endereco': 'Av. Paulista', 'numero': '1000'}
 
 
 def executar(sandbox):
@@ -42,6 +42,8 @@ def executar(sandbox):
         m.db.session.commit()
         lia = m.User.query.filter_by(cpf=cpf).one().id
         bia = m.User.query.filter_by(cpf=cpf_bia).one().id
+        m.db.session.add(m.UserHistory(user_id=lia, delta_total_sales=10 ** 9, delta_total_lists=0))  # Top 3 é do ano
+        m.db.session.commit()
         assert m.db.session.get(m.User, lia).ativo is True  # padrão da coluna nova
 
     c = m.app.test_client()

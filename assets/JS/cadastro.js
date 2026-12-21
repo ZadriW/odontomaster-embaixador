@@ -45,7 +45,7 @@
         if (buscaCep) buscaCep.abort();
         if (cep.length !== 8) return;
 
-        const { endereco, bairro } = form.elements;
+        const { endereco, numero, bairro } = form.elements;
         const ajuda = document.getElementById('a-endereco');
         buscaCep = new AbortController();
         ajuda.textContent = 'Buscando endereço pelo CEP…';
@@ -60,12 +60,12 @@
             // Só troca o que está vazio ou foi preenchido por uma busca anterior: nunca apaga o que a pessoa digitou
             if (!bairro.value || bairro.dataset.auto) preencher(bairro, dados.bairro);
             if (!endereco.value || endereco.dataset.auto) {
-                const rua = dados.logradouro ? `${dados.logradouro}, ` : '';
-                preencher(endereco, `${rua} - ${dados.localidade}/${dados.uf}`);
-                endereco.focus();
-                endereco.setSelectionRange(rua.length, rua.length); // cursor onde entra o número
+                preencher(endereco, `${dados.logradouro || ''} - ${dados.localidade}/${dados.uf}`);
+                // Com a rua, o próximo é o número; sem ela (CEP geral da cidade), a pessoa digita a rua primeiro
+                if (dados.logradouro) numero.focus();
+                else { endereco.focus(); endereco.setSelectionRange(0, 0); }
             }
-            ajuda.textContent = `Endereço encontrado em ${dados.localidade}/${dados.uf}. Complete com o número${dados.logradouro ? '' : ' e a rua'}.`;
+            ajuda.textContent = `Endereço encontrado em ${dados.localidade}/${dados.uf}.${dados.logradouro ? '' : ' Complete com a rua.'}`;
         } catch (erro) {
             if (erro.name !== 'AbortError') ajuda.textContent = 'Não foi possível buscar o CEP. Preencha o endereço à mão.';
         }

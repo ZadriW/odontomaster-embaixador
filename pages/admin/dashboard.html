@@ -24,6 +24,14 @@
                 <div>
                     <h1>Listas</h1>
                     <p>Vendas, listas e metas dos embaixadores da Odonto Master</p>
+                    {# Os valores vêm do histórico: cada ano recomeça do zero e os anteriores continuam aqui #}
+                    <form class="periodo-form" method="get" action="{{ url_for('admin_dashboard') }}">
+                        <label for="periodoSelect">Período</label>
+                        <select id="periodoSelect" name="periodo">
+                            {% for chave, rotulo in periodos %}<option value="{{ chave }}"{% if chave == periodo %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                        </select>
+                        <button type="submit" class="btn-secondary">Ver</button>
+                    </form>
                 </div>
             </div>
             <div class="header-right">
@@ -54,7 +62,7 @@
                 </div>
                 <div class="stat-info">
                     <span class="stat-value">R$ <span id="statSales">{{ "{:,.2f}".format(stats.total_sales).replace(",", "X").replace(".", ",").replace("X", ".") }}</span></span>
-                    <span class="stat-label">Total em Vendas</span>
+                    <span class="stat-label">Vendas em {{ periodo }}</span>
                 </div>
             </div>
             
@@ -66,13 +74,14 @@
                 </div>
                 <div class="stat-info">
                     <span class="stat-value" id="statLists">{{ stats.total_lists }}</span>
-                    <span class="stat-label">Listas Vendidas</span>
+                    <span class="stat-label">Listas vendidas em {{ periodo }}</span>
                 </div>
             </div>
         </section>
 
         <!-- Users Table -->
-        <section class="table-section">
+        <section class="table-section{% if not periodo_editavel %} periodo-passado{% endif %}">
+            {% if not periodo_editavel %}<p class="periodo-aviso" role="note">Você está vendo {{ periodo }}, só para consulta. Registrar lista e editar valores lançam em {{ periodo_atual() }}.</p>{% endif %}
             <div class="table-header">
                 <h2>Gerenciar Embaixadores</h2>
                 <div class="header-buttons">
@@ -141,17 +150,17 @@
                                 <span class="coupon-badge">{{ user.coupon }}</span>
                             </td>
                             <td role="cell">
-                                <span class="sales-value">{{ "{:,.2f}".format(user.total_sales).replace(",", "X").replace(".", ",").replace("X", ".") }}</span>
+                                <span class="sales-value">{{ "{:,.2f}".format(user.vendas_periodo).replace(",", "X").replace(".", ",").replace("X", ".") }}</span>
                             </td>
                             <td role="cell" data-rotulo="Listas">
-                                <span class="lists-value">{{ user.total_lists }}</span>
+                                <span class="lists-value">{{ user.listas_periodo }}</span>
                             </td>
                             <td role="cell" data-rotulo="Meta">
                                 <div class="progress-cell">
                                     <div class="mini-progress">
-                                        <div class="mini-progress-bar" style="width: {{ (user.total_sales / user.goal * 100) if user.goal > 0 else 0 }}%"></div>
+                                        <div class="mini-progress-bar" style="width: {{ [(user.vendas_periodo / user.goal * 100) if user.goal > 0 else 0, 100]|min }}%"></div>
                                     </div>
-                                    <span class="progress-text">{{ "%.1f"|format((user.total_sales / user.goal * 100) if user.goal > 0 else 0) }}%</span>
+                                    <span class="progress-text">{{ "%.1f"|format((user.vendas_periodo / user.goal * 100) if user.goal > 0 else 0) }}%</span>
                                 </div>
                             </td>
                             <td role="cell">
@@ -202,7 +211,7 @@
                         <div class="filter-options-grid" role="radiogroup" aria-label="Ordenar por">
                             <button type="button" class="filter-option" data-sort="sales_desc">Vendas (maior)</button>
                             <button type="button" class="filter-option" data-sort="sales_asc">Vendas (menor)</button>
-                            <button type="button" class="filter-option" data-sort="sales_semester_desc">Vendas (último semestre)</button>
+                            <button type="button" class="filter-option" data-sort="sales_semester_desc">Vendas (últimos 6 meses)</button>
                             <button type="button" class="filter-option" data-sort="name_asc">Nome</button>
                             <button type="button" class="filter-option" data-sort="recent_desc">Mais recente</button>
                         </div>
@@ -538,9 +547,10 @@
     </div>
 
     <script>
+        window.__PERIODO__ = {{ periodo|tojson }};
         window.__ADMIN_USERS_INITIAL__ = [
             {% for u in users %}
-            {"id":{{ u.id }},"name":{{ u.name|tojson }},"foto":{{ (u.foto is not none)|tojson }},"cpf":{{ u.cpf|tojson }},"coupon":{{ u.coupon|tojson }},"total_sales":{{ u.total_sales|default(0) }},"total_lists":{{ u.total_lists|default(0) }},"goal":{{ u.goal|default(50000) }},"sales_last_semester":{{ u.sales_last_semester|default(0) }}}{% if not loop.last %},{% endif %}
+            {"id":{{ u.id }},"name":{{ u.name|tojson }},"foto":{{ (u.foto is not none)|tojson }},"cpf":{{ u.cpf|tojson }},"coupon":{{ u.coupon|tojson }},"total_sales":{{ u.vendas_periodo }},"total_lists":{{ u.listas_periodo }},"goal":{{ u.goal|default(50000) }},"sales_last_semester":{{ u.sales_last_semester|default(0) }}}{% if not loop.last %},{% endif %}
             {% endfor %}
         ];
     </script>

@@ -485,7 +485,8 @@ async function refreshUsers() {
     `;
     
     try {
-        const response = await fetch('/admin/api/users', {
+        // Os valores seguem o período escolhido no topo da seção (ano atual por padrão)
+        const response = await fetch(`/admin/api/users?periodo=${encodeURIComponent(window.__PERIODO__ || '')}`, {
             credentials: 'same-origin'
         });
         
@@ -586,7 +587,7 @@ function updateUsersTable(users) {
             }
             periodHint = `<span class="semester-sales-hint">${periodLabel}: R$ ${formatCurrency(user.sales_in_period || 0)}</span>`;
         } else if (currentSortMode === 'sales_semester_desc') {
-            periodHint = `<span class="semester-sales-hint">Semestre: R$ ${formatCurrency(user.sales_last_semester || 0)}</span>`;
+            periodHint = `<span class="semester-sales-hint">Últimos 6 meses: R$ ${formatCurrency(user.sales_last_semester || 0)}</span>`;
         }
 
         return `
@@ -680,7 +681,7 @@ function getSortModeLabel(mode) {
     const labels = {
         sales_desc: 'Vendas (maior)',
         sales_asc: 'Vendas (menor)',
-        sales_semester_desc: 'Vendas (último semestre)',
+        sales_semester_desc: 'Vendas (últimos 6 meses)',
         name_asc: 'Nome',
         recent_desc: 'Mais recente'
     };
@@ -725,7 +726,7 @@ function getFilteredUsers() {
 }
 
 function getExportFilterSummary() {
-    const parts = [`Ordenação: ${getSortModeLabel(currentSortMode)}`];
+    const parts = [`Valores de ${window.__PERIODO__}`, `Ordenação: ${getSortModeLabel(currentSortMode)}`];
     const periodLabel = getPeriodFilterLabel();
     if (periodLabel) {
         parts.push(`Período: ${periodLabel}`);
@@ -831,7 +832,7 @@ function exportEmbaixadoresCsv() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `embaixadores_odonto_master_${formatExportFileDate()}.csv`;
+    link.download = `embaixadores_odonto_master_${(window.__PERIODO__ || '').replace('/', '-')}_${formatExportFileDate()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1261,7 +1262,7 @@ async function openHistoryModal(userId) {
     modal.classList.add('show');
 
     try {
-        const response = await fetch(`/admin/api/user/${userId}/history`, {
+        const response = await fetch(`/admin/api/user/${userId}/history?periodo=${encodeURIComponent(window.__PERIODO__ || '')}`, {
             method: 'GET',
             credentials: 'same-origin',
             headers: {

@@ -31,9 +31,9 @@ def executar(sandbox):
         cpf_novo = cpf_valido_livre(m, 400000001)
 
     c = m.app.test_client()
-    ok = {'nome': '  Maria   da Silva ', 'endereco': 'Rua A, 10', 'cep': '01310-100', 'bairro': 'Centro',
+    ok = {'nome': '  Maria   da Silva ', 'endereco': 'Rua A', 'numero': '10', 'cep': '01310-100', 'bairro': 'Centro',
           'email': 'Maria@Exemplo.com', 'cpf': cpf_novo.replace('.', '').replace('-', ''),
-          'telefone': '(11) 98765-4321', 'nascimento': '17/05/2002', 'faculdade': 'FOUSP',
+          'telefone': '(11) 98765-4321', 'nascimento': '17/05/2002', 'faculdade': 'FOUSP', 'semestre': '3',
           'instagram': '@maria.silva', 'termos': True}
 
     def post(**mudancas):
@@ -52,8 +52,9 @@ def executar(sandbox):
     # Cada regra devolve o campo certo
     for campo, valor in [('nome', ''), ('nome', 'Maria'), ('cep', '123'), ('email', 'maria@'), ('cpf', '11111111111'),
                          ('cpf', '123'), ('telefone', '1234'), ('nascimento', ''), ('nascimento', '2999-01-01'), ('nascimento', '31/02/2002'), ('nascimento', '17/05/02'),
-                         ('faculdade', ' '), ('instagram', 'maria silva!'), ('termos', False), ('termos', 'true'),
-                         ('endereco', 'x' * 201)]:
+                         ('faculdade', ' '), ('semestre', ''), ('semestre', '0'), ('semestre', '13'), ('semestre', '2.5'),
+                         ('instagram', 'maria silva!'), ('termos', False), ('termos', 'true'),
+                         ('endereco', 'x' * 201), ('numero', ' '), ('numero', '1' * 11)]:
         r = post(**{campo: valor})
         assert r.status_code == 400 and r.get_json()['campo'] == campo, (campo, valor, r.get_json())
 
@@ -68,6 +69,24 @@ def executar(sandbox):
         p = m.Cadastro.query.filter_by(cpf=cpf_novo).one()
         assert (p.nome, p.cep, p.email, p.telefone, p.instagram, p.status) == \
             ('Maria da Silva', '01310-100', 'maria@exemplo.com', '11987654321', 'maria.silva', 'pendente')
+        assert p.numero == '10' and p.semestre == 3 and p.semestre_em == m.hoje_brasil()
+
+        # Semestre avança 1 a cada 6 meses da data informada, com teto em SEMESTRE_MAX
+        from datetime import date
+        reais = m.hoje_brasil
+        try:
+            for hoje, esperado in [(date(2026, 3, 10), 3), (date(2026, 9, 9), 3), (date(2026, 9, 10), 4),
+                                   (date(2027, 3, 10), 5), (date(2040, 1, 1), m.SEMESTRE_MAX)]:
+                m.hoje_brasil = lambda hoje=hoje: hoje
+                s = m.SemestreMixin()
+                s.semestre_informado, s.semestre_em = 3, date(2026, 3, 10)
+                assert s.semestre == esperado, (hoje, s.semestre)
+            s.semestre = s.semestre  # reenviar o mesmo valor não reinicia a contagem
+            assert s.semestre_em == date(2026, 3, 10)
+            s.semestre = 4
+            assert (s.semestre_informado, s.semestre_em) == (4, date(2040, 1, 1))
+        finally:
+            m.hoje_brasil = reais
         assert m.User.query.filter_by(cpf=cpf_novo).first() is None  # não vira embaixador sozinho
         pid = p.id
     assert 'Aguardando confirma' in c.get('/cadastro/concluido').get_data(as_text=True)
