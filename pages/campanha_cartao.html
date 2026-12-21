@@ -1,0 +1,33 @@
+{# Conteúdo do cartão de campanha, igual na lista e no detalhe.
+   participando: badge verde "Você está participando" ao lado do prazo (Figma 72:91 / 72:229);
+   se a campanha já acabou, vira "Encerrada" em cinza (sem Figma).
+   chip de pessoa: vagas restantes (o admin define o total; só aprovados ocupam vaga).
+   solicitado: badge "Solicitado" da inscrição pendente (Figma 26:34). #}
+{% macro campanha_cartao(c, com_imagem=false, participando=false, solicitado=false) %}
+<span class="campanha-foto">
+    {% if com_imagem %}<img src="{{ url_for('static', filename='img/imagem.png') }}" alt="" width="20" height="20">{% endif %}
+</span>
+<span class="campanha-info">
+    <span class="campanha-titulo">{{ c.titulo }}</span>
+    <span class="campanha-resumo">{{ c.resumo }}</span>
+    <span class="campanha-chips">
+        <span class="chip chip--cheio">
+            <img src="{{ url_for('static', filename='img/presente.svg') }}" alt="" class="chip-presente" width="13" height="12">
+            <span class="sr-only">Prêmio:</span> {{ c.premio }}
+        </span>
+        {% if c.vagas_restantes is not none %}<span class="chip chip--cheio">
+            <img src="{{ url_for('static', filename='img/pessoa.svg') }}" alt="" class="chip-pessoa" width="11" height="12">
+            {% if c.lotada %}Lotada{% else %}{{ c.vagas_restantes }}<span class="sr-only"> {{ 'vaga restante' if c.vagas_restantes == 1 else 'vagas restantes' }}</span>{% endif %}
+        </span>{% endif %}
+    </span>
+    <span class="campanha-prazo">
+        <span class="chip chip--contorno">Até dia {{ c.prazo }}</span>
+        {% if participando and c.situacao == 'encerrada' %}<span class="chip chip--encerrada">Encerrada</span>
+        {% elif participando %}<span class="chip chip--participando">Você está participando</span>
+        {% elif solicitado %}<span class="chip chip--solicitado">
+            <img src="{{ url_for('static', filename='img/solicitacao-enviada.svg') }}" alt="" width="13" height="13">
+            Solicitado
+        </span>{% endif %}
+    </span>
+</span>
+{% endmacro %}

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#002AFF">
+    <title>{% block titulo %}Quero ser Embaixador{% endblock %} | Embaixa Master</title>
+    <link rel="icon" type="image/png" href="{{ favicon_url }}">
+    <link rel="apple-touch-icon" href="{{ favicon_url }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/rolagem.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/style.css') }}">
+</head>
+<body class="pagina-cadastro">
+    <div class="tela">
+        <header class="topo topo--cadastro">
+            <div class="topo-barra">
+                <a href="{{ url_for('acesso') }}" aria-label="Voltar para o início">
+                    <img src="{{ url_for('static', filename='img/logo-embaixa-master.svg') }}" alt="Embaixa Master" class="logo-topo" width="80" height="44">
+                </a>
+            </div>
+        </header>
+        <main class="conteudo">
+            {% block conteudo %}
+            <h1 class="sr-only">Cadastro de novo embaixador</h1>
+            <form id="cadastroForm" class="form-cadastro" action="{{ url_for('cadastro') }}" method="post" novalidate>
+                {% from '_campo.html' import campo %}
+                {{ campo('nome', 'Nome Completo', extra='autocomplete="name" maxlength="100" required') }}
+                {# O CEP vem antes do endereço: ao digitá-lo, rua, cidade e bairro são preenchidos (ViaCEP) #}
+                {{ campo('cep', 'CEP', extra='inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" required', largo=false) }}
+                {{ campo('bairro', 'Bairro', extra='maxlength="100" required', largo=false) }}
+                {# Número à parte da rua: o CEP preenche a rua e o foco vai para o número #}
+                <div class="campo--largo linha-endereco">
+                    {{ campo('endereco', 'Endereço Completo', extra='autocomplete="street-address" maxlength="200" required', largo=false, ajuda=true) }}
+                    {{ campo('numero', 'Número', extra='maxlength="10" placeholder="Ex: 123" required', largo=false) }}
+                </div>
+                {{ campo('email', 'E-mail', tipo='email', extra='autocomplete="email" maxlength="120" spellcheck="false" required') }}
+                {{ campo('cpf', 'CPF', dica='(sem pontuação)', extra='inputmode="numeric" maxlength="14" required', largo=false) }}
+                {{ campo('telefone', 'Telefone', tipo='tel', extra='autocomplete="tel-national" maxlength="15" required', largo=false) }}
+                {{ campo('nascimento', 'Data de Nascimento', extra='inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="dd/mm/aaaa" required') }}
+                {{ campo('faculdade', 'Faculdade', extra='maxlength="150" required', largo=false) }}
+                {{ campo('semestre', 'Semestre', tipo='number', extra='inputmode="numeric" min="1" max="12" placeholder="Ex: 3" required', largo=false) }}
+                {{ campo('instagram', 'Seu Instagram', dica='(Opcional)', extra='autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="31" placeholder="@seuperfil"') }}
+
+                <section class="cartao cartao-texto cartao-regulamento" aria-labelledby="regulamentoTitulo">
+                    <h2 id="regulamentoTitulo">Regulamento</h2>
+                    <p class="texto-recolhido" id="regulamentoTexto">{{ regulamento }}</p>
+                    <button type="button" class="ler-mais" aria-expanded="false" aria-controls="regulamentoTexto">+Ler mais</button>
+                </section>
+
+                <div class="campo campo--largo">
+                    <label class="aceite" for="c-termos">
+                        <input id="c-termos" name="termos" type="checkbox" aria-describedby="e-termos" required>
+                        <span>Concordo com os termos e condições</span>
+                    </label>
+                    <p class="campo-erro" id="e-termos"></p>
+                </div>
+
+                <button type="submit" class="botao botao-largo campo--largo">Realizar meu cadastro</button>
+            </form>
+            {% endblock %}
+        </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="{{ url_for('static', filename='JS/telas.js') }}"></script>
+    <script src="{{ url_for('static', filename='JS/cadastro.js') }}"></script>
+</body>
+</html>

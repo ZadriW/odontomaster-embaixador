@@ -1,0 +1,72 @@
+{% extends 'app_base.html' %}
+{% from '_campo.html' import campo %}
+{% block titulo %}Recadastro{% endblock %}
+{% block corpo_classe %}pagina-recadastro{% endblock %}
+{% block topo_classe %}topo--saudacao{% endblock %}
+
+{% block topo_conteudo %}
+<p class="saudacao">Olá, <strong>{{ user.name|nome_curto }}</strong></p>
+{% endblock %}
+
+{# Figma: título, regulamento e os dois botões. Sem Figma (decisão do usuário): conferência dos dados, aceite,
+   confirmação do "Desativar" e o aviso de cadastro pausado. #}
+{% block conteudo %}
+<h1 class="titulo-volta">EmbaixaMaster<br>está de volta!</h1>
+<p class="subtitulo">Confirme sua participação {{ 'no semestre ' ~ periodo.nome if periodo else 'para voltar' }}!</p>
+
+{% if not user.ativo %}
+<section class="cartao aviso-dados" aria-labelledby="pausadoTitulo">
+    <h2 id="pausadoTitulo">Seu cadastro está pausado</h2>
+    <p>Confirme abaixo para voltar ao ranking e às campanhas. Suas vendas e seu cupom continuam guardados.</p>
+</section>
+{% endif %}
+
+<section class="cartao cartao-texto" aria-labelledby="regulamentoTitulo">
+    <h2 id="regulamentoTitulo">Regulamento</h2>
+    <p class="texto-recolhido" id="regulamentoTexto">{{ regulamento }}</p>
+    <button type="button" class="ler-mais" aria-expanded="false" aria-controls="regulamentoTexto">+Ler mais</button>
+</section>
+
+<form id="recadastroForm" class="form-cadastro" action="{{ url_for('recadastro') }}" method="post" novalidate>
+    <input type="hidden" name="resposta" value="continuar">
+    <h2 class="dados-subtitulo campo--largo">Confira seus dados</h2>
+    {{ campo('email', 'E-mail', tipo='email', valor=valores.email, extra='autocomplete="email" maxlength="120" spellcheck="false" required') }}
+    {{ campo('nascimento', 'Data de Nascimento', valor=valores.nascimento, extra='inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="dd/mm/aaaa" required', largo=false) }}
+    {{ campo('telefone', 'Telefone', tipo='tel', valor=valores.telefone, extra='autocomplete="tel-national" maxlength="15" required', largo=false) }}
+    {{ campo('instagram', 'Seu Instagram', valor=valores.instagram, extra='autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="31" placeholder="@seuperfil"') }}
+    {{ campo('faculdade', 'Faculdade', valor=valores.faculdade, extra='maxlength="150" required', largo=false) }}
+    {{ campo('semestre', 'Semestre', tipo='number', valor=valores.semestre, extra='inputmode="numeric" min="1" max="12" placeholder="Ex: 3" required', largo=false) }}
+    {{ campo('cep', 'CEP', valor=valores.cep, extra='inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" required', largo=false) }}
+    {{ campo('bairro', 'Bairro', valor=valores.bairro, extra='maxlength="100" required', largo=false) }}
+    {# Número à parte da rua: o CEP preenche a rua e o foco vai para o número #}
+    <div class="campo--largo linha-endereco">
+        {{ campo('endereco', 'Endereço Completo', valor=valores.endereco, extra='autocomplete="street-address" maxlength="200" required', largo=false, ajuda=true) }}
+        {{ campo('numero', 'Número', valor=valores.numero, extra='maxlength="10" placeholder="Ex: 123" required', largo=false) }}
+    </div>
+
+    <div class="campo campo--largo">
+        <label class="aceite" for="c-termos">
+            <input id="c-termos" name="termos" type="checkbox" aria-describedby="e-termos" required>
+            <span>Li e aceito o regulamento</span>
+        </label>
+        <p class="campo-erro" id="e-termos"></p>
+    </div>
+
+    <button type="submit" class="botao botao-largo campo--largo">Quero continuar EmbaixaMaster!</button>
+</form>
+
+{% if user.ativo %}
+<button type="button" class="link-acao" id="desativarCadastro">Desativar cadastro por enquanto.</button>
+
+<dialog id="confirmarDesativar" class="janela janela-texto" aria-labelledby="desativarTitulo" aria-describedby="desativarTexto"
+        data-url="{{ url_for('recadastro') }}">
+    <h2 id="desativarTitulo">Pausar seu cadastro?</h2>
+    <p id="desativarTexto">Você sai do ranking e das campanhas. Suas vendas e seu cupom ficam guardados, e você pode voltar quando quiser, por esta mesma tela.</p>
+    <p class="janela-erro" role="alert" hidden></p>
+    <button type="button" class="botao botao-largo" data-confirmar>Sim, pausar meu cadastro</button>
+    <form method="dialog"><button class="link-acao">Cancelar</button></form>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='JS/cadastro.js') }}" defer></script>{% endblock %}

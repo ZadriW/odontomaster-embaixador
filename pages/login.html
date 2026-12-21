@@ -4,15 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Embaixador Master</title>
-    <link rel="icon" type="image/png" href="{{ url_for('favicon') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="{{ favicon_url }}">
+    <link rel="apple-touch-icon" href="{{ favicon_url }}">
+    <meta name="theme-color" content="#F2F3FF">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/rolagem.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/login/login.css') }}">
 </head>
 <body>
-    <div class="login-container">
+    <main class="login-container">
         <!-- Logo -->
         <div class="logo-container">
-            <img src="{{ url_for('images', filename='logo-ranking.png') }}" alt="Embaixador Master" class="logo">
+            <img src="{{ url_for('static', filename='img/logo-embaixa-master.svg') }}" alt="Embaixa Master" class="logo" width="160" height="89">
         </div>
 
         <!-- Card de Login -->
@@ -20,8 +26,8 @@
             <!-- Form de Login -->
             <form class="auth-form active" id="loginForm" data-form="login">
                 <div class="form-header">
-                    <h2>Bem-vindo de volta!</h2>
-                    <p>Entre com suas credenciais para acessar seu painel</p>
+                    <h1>Bem-vindo de volta!</h1>
+                    <p>Entre com seu CPF e senha para ver suas métricas.</p>
                 </div>
 
                 <div class="form-group">
@@ -30,7 +36,7 @@
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
                         </svg>
-                        <input type="text" id="loginCpf" name="cpf" placeholder="000.000.000-00" maxlength="14" required>
+                        <input type="text" id="loginCpf" name="cpf" placeholder="000.000.000-00" maxlength="14" inputmode="numeric" autocomplete="username" required>
                     </div>
                 </div>
 
@@ -40,8 +46,8 @@
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
-                        <input type="password" id="loginPassword" name="password" placeholder="••••••••" required>
-                        <button type="button" class="toggle-password" tabindex="-1">
+                        <input type="password" id="loginPassword" name="password" placeholder="••••••••" autocomplete="current-password" required>
+                        <button type="button" class="toggle-password" aria-label="Mostrar ou ocultar senha">
                             <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
@@ -61,15 +67,10 @@
                 </button>
             </form>
         </div>
-
-        <!-- Footer -->
-        <div class="login-footer">
-            <p>© 2026 <a href="#">Odonto Master</a>. Programa Embaixador Master.</p>
-        </div>
-    </div>
+    </main>
 
     <!-- Toast -->
-    <div class="toast" id="toast">
+    <div class="toast" id="toast" role="status" aria-live="polite">
         <div class="toast-icon">
             <svg class="success-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />

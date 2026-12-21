@@ -1,0 +1,427 @@
+{# Ficha de um embaixador (pessoa = User) ou de um pedido do "Quero ser Embaixador" (pessoa = Cadastro).
+   Os dois têm os mesmos campos de contato; o resto muda conforme e_pedido. #}
+{%- set e_pedido = pessoa is sameas pedido %}
+{%- set foto_url = url_for('admin_foto_pedido', pedido_id=pessoa.id) if e_pedido else url_for('admin_foto_embaixador', user_id=pessoa.id) %}
+{%- macro item(rotulo, valor=none) %}
+<div class="ficha-item">
+    <dt>{{ rotulo }}</dt>
+    <dd>{% if caller %}{{ caller() }}{% elif valor %}{{ valor }}{% else %}<span class="ficha-vazio">Não informado</span>{% endif %}</dd>
+</div>
+{% endmacro -%}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ nome }} | Admin Odonto Master</title>
+    <link rel="icon" type="image/png" href="{{ favicon_url }}">
+    <link rel="apple-touch-icon" href="{{ favicon_url }}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    {% include 'admin/_tema.html' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/rolagem.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/admin/admin.css') }}">
+</head>
+<body>
+    {% set secao = 'embaixadores' %}
+    {% include 'admin/_sidebar.html' %}
+
+    <main class="main-content" id="ficha" data-id="{{ pessoa.id }}" data-tipo="{{ 'pedido' if e_pedido else 'embaixador' }}">
+        <header class="content-header">
+            <div class="header-left">
+                <div>
+                    <a class="ficha-voltar" href="{{ url_for('admin_embaixadores') }}{% if e_pedido %}?aba=pedidos{% endif %}">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                        </svg>
+                        {{ 'Pedidos aguardando liberação' if e_pedido else 'Embaixadores' }}
+                    </a>
+                    <h1>{{ 'Pedido de cadastro' if e_pedido else 'Ficha do embaixador' }}</h1>
+                </div>
+            </div>
+            <div class="header-right">
+                {% set busca_id = 'buscaFicha' %}
+                {% include 'admin/_busca.html' %}
+            </div>
+        </header>
+
+        <section class="ficha-topo" aria-label="Identificação">
+            <div class="ficha-foto">
+                {% if pessoa.foto %}
+                <a href="{{ foto_url }}" target="_blank" rel="noopener" title="Abrir a foto em tamanho real">
+                    <img src="{{ foto_url }}" alt="Foto de {{ nome }}" width="104" height="104">
+                </a>
+                {% else %}
+                <span aria-hidden="true">{{ nome|iniciais }}</span>
+                {% endif %}
+            </div>
+            <div class="ficha-identidade">
+                <h2>{{ nome }}</h2>
+                <p class="ficha-sub">CPF {{ pessoa.cpf }}</p>
+                <div class="ficha-selos">
+                    {% if e_pedido %}
+                    <span class="situacao-badge situacao--pendente">Aguardando liberação</span>
+                    {% else %}
+                    <span class="coupon-badge" title="Cupom">{{ pessoa.coupon }}</span>
+                    {% if not pessoa.foto %}<span class="situacao-badge situacao--encerrada">Sem foto</span>{% endif %}
+                    {% if not pessoa.ativo %}<span class="situacao-badge inscricao--recusado">Inativo</span>{% endif %}
+                    {% endif %}
+                </div>
+            </div>
+            <div class="ficha-acoes">
+                {% if e_pedido %}
+                <button type="button" class="btn-primary" id="liberarBtn">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Liberar acesso
+                </button>
+                <button type="button" class="btn-danger" id="recusarBtn">Recusar pedido</button>
+                {% else %}
+                <button type="button" class="btn-primary" id="editarBtn">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                    Editar dados
+                </button>
+                {% if pessoa.foto %}<button type="button" class="btn-secondary" id="fotoRemover">Remover foto</button>{% endif %}
+                {% endif %}
+            </div>
+        </section>
+
+        <div class="ficha-grade">
+            {% if alteracao %}
+            {# Pedida pelo embaixador em "Dados Pessoais"; só vale depois de aprovada aqui #}
+            <section class="ficha-cartao ficha-cartao--largo ficha-alteracao" aria-labelledby="alteracaoTitulo" data-alteracao="{{ alteracao.id }}">
+                <h3 id="alteracaoTitulo">Alteração de dados solicitada</h3>
+                <p class="ficha-sub">Enviada pelo embaixador em {{ alteracao.created_at|data_hora }}.</p>
+                <div class="table-container">
+                    <table class="users-table ficha-historico">
+                        <thead><tr><th>Campo</th><th>Atual</th><th>Pedido</th></tr></thead>
+                        <tbody>
+                            {% for rotulo, atual, novo in linhas_alteracao %}
+                            <tr><td>{{ rotulo }}</td><td>{{ atual or '—' }}</td><td><strong>{{ novo or '(apagar)' }}</strong></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="ficha-acoes">
+                    <button type="button" class="btn-primary" data-decidir="aprovado">Aprovar alteração</button>
+                    <button type="button" class="btn-danger" data-decidir="recusado">Recusar</button>
+                </div>
+            </section>
+            {% endif %}
+
+            <section class="ficha-cartao" aria-labelledby="contatoTitulo">
+                <h3 id="contatoTitulo">Contato</h3>
+                <dl>
+                    {% call item('E-mail') %}{% if pessoa.email %}<a href="mailto:{{ pessoa.email }}">{{ pessoa.email }}</a>{% else %}<span class="ficha-vazio">Não informado</span>{% endif %}{% endcall %}
+                    {% call item('Telefone') %}{% if pessoa.telefone %}<a href="tel:+55{{ pessoa.telefone }}">{{ pessoa.telefone|telefone }}</a>
+                        · <a href="https://wa.me/55{{ pessoa.telefone }}" target="_blank" rel="noopener">WhatsApp</a>{% else %}<span class="ficha-vazio">Não informado</span>{% endif %}{% endcall %}
+                    {% call item('Instagram') %}{% if pessoa.instagram %}<a href="https://instagram.com/{{ pessoa.instagram }}" target="_blank" rel="noopener">@{{ pessoa.instagram }}</a>{% else %}<span class="ficha-vazio">Não informado</span>{% endif %}{% endcall %}
+                </dl>
+            </section>
+
+            <section class="ficha-cartao" aria-labelledby="pessoalTitulo">
+                <h3 id="pessoalTitulo">Dados pessoais</h3>
+                <dl>
+                    {{ item('Nascimento', pessoa.nascimento and pessoa.nascimento.strftime('%d/%m/%Y') ~ ' · ' ~ (pessoa.nascimento|idade) ~ ' anos') }}
+                    {{ item('Faculdade', pessoa.faculdade) }}
+                    {{ item('Semestre', pessoa.semestre and pessoa.semestre ~ 'º') }}
+                    {{ item('CPF', pessoa.cpf) }}
+                </dl>
+            </section>
+
+            <section class="ficha-cartao" aria-labelledby="enderecoTitulo">
+                <h3 id="enderecoTitulo">Endereço</h3>
+                <dl>
+                    {{ item('Endereço', pessoa.endereco) }}
+                    {{ item('Número', pessoa.numero) }}
+                    {{ item('Bairro', pessoa.bairro) }}
+                    {{ item('CEP', pessoa.cep) }}
+                </dl>
+            </section>
+
+            <section class="ficha-cartao" aria-labelledby="cadastroTitulo">
+                <h3 id="cadastroTitulo">Cadastro</h3>
+                <dl>
+                    {{ item('Origem', 'Formulário "Quero ser Embaixador"' if pedido else 'Criado pelo admin') }}
+                    {% if pedido %}
+                    {{ item('Pedido enviado em', pedido.created_at|data_hora) }}
+                    {{ item('Termos aceitos em', pedido.termos_aceitos_em|data_hora) }}
+                    {% endif %}
+                </dl>
+            </section>
+
+            {% if not e_pedido %}
+            {# Recadastro do semestre: situação, respostas (com o que mudou nos dados) e inativar/reativar à mão #}
+            <section class="ficha-cartao" aria-labelledby="recadastroTitulo">
+                <h3 id="recadastroTitulo">Recadastro
+                    <span class="situacao-badge {{ 'situacao--ativa' if pessoa.ativo else 'inscricao--recusado' }}">{{ 'Ativo' if pessoa.ativo else 'Inativo' }}</span>
+                </h3>
+                {% if respostas %}
+                <ul class="recadastro-respostas">
+                    {% for r in respostas %}
+                    <li>
+                        <strong>{{ 'Confirmou' if r.resposta == 'continuar' else 'Pausou' }}</strong>
+                        {{ ('no recadastro ' ~ r.periodo.nome) if r.periodo else 'fora de um período' }} · {{ r.created_at|data_hora }}
+                        {% if r.linhas %}
+                        <ul>{% for rotulo, par in r.linhas.items() %}<li>{{ rotulo }}: {{ par[0] or '(vazio)' }} → {{ par[1] or '(vazio)' }}</li>{% endfor %}</ul>
+                        {% elif r.resposta == 'continuar' %}<span class="ficha-vazio">Dados confirmados sem mudança.</span>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="ficha-vazio">Ainda não respondeu nenhum recadastro.</p>
+                {% endif %}
+                <p class="ficha-nota">{{ 'Inativo sai do ranking e, no app, só vê o Recadastro para voltar.' if pessoa.ativo else 'Ao reativar, volta ao ranking e às campanhas na hora.' }}</p>
+                <div class="ficha-acoes ficha-acoes--card">
+                    <button type="button" class="{{ 'btn-secondary' if pessoa.ativo else 'btn-primary' }}" id="ativoBtn"
+                            data-ativo="{{ 'false' if pessoa.ativo else 'true' }}">{{ 'Inativar' if pessoa.ativo else 'Reativar' }}</button>
+                </div>
+            </section>
+
+            {% set vendas_ano, listas_ano = pessoa.totais() %}
+            {% set progresso = (vendas_ano / pessoa.goal * 100) if pessoa.goal else 0 %}
+            <section class="ficha-cartao" aria-labelledby="desempenhoTitulo">
+                <h3 id="desempenhoTitulo">Desempenho em {{ periodo_atual() }}</h3>
+                <dl>
+                    {{ item('Vendas', 'R$ ' ~ (vendas_ano|moeda)) }}
+                    {{ item('Listas vendidas', listas_ano|string) }}
+                    {{ item('Meta', 'R$ ' ~ (pessoa.goal|moeda)) }}
+                    {% call item('Progresso da meta') %}
+                    <span class="ficha-progresso">
+                        <span class="mini-progress"><span class="mini-progress-bar" style="width: {{ [progresso, 100]|min }}%"></span></span>
+                        {{ '%.1f'|format(progresso) }}%
+                    </span>
+                    {% endcall %}
+                </dl>
+                <p class="ficha-nota">Vendas, listas, meta e cupom são alterados no <a href="{{ url_for('admin_dashboard') }}?editar={{ pessoa.id }}">Listas</a>.</p>
+            </section>
+
+            {# Arte feita pelo time; o embaixador baixa em "Baixar meu card" no menu do app #}
+            <section class="ficha-cartao" aria-labelledby="cardTitulo">
+                <h3 id="cardTitulo">Card do embaixador</h3>
+                {% if pessoa.card %}
+                <a class="ficha-card" href="{{ url_for('admin_card_embaixador', user_id=pessoa.id) }}" target="_blank" rel="noopener">
+                    <img src="{{ url_for('admin_card_embaixador', user_id=pessoa.id) }}" alt="Card de {{ pessoa.name }}">
+                </a>
+                <p class="ficha-nota">Disponível no menu do embaixador, em "Baixar meu card".</p>
+                {% else %}
+                <p class="ficha-vazio">Nenhum card enviado. Até lá, o embaixador vê o aviso de que o card está sendo preparado.</p>
+                {% endif %}
+                <div class="ficha-acoes ficha-acoes--card">
+                    <button type="button" class="btn-primary" id="cardEnviar">{{ 'Trocar card' if pessoa.card else 'Enviar card' }}</button>
+                    {% if pessoa.card %}<button type="button" class="btn-secondary" id="cardRemover">Remover</button>{% endif %}
+                </div>
+                <input type="file" id="cardInput" accept="image/png,image/jpeg" hidden>
+                <p class="ficha-nota">PNG ou JPG, até 15 MB.</p>
+            </section>
+
+            <section class="ficha-cartao ficha-cartao--largo" aria-labelledby="campanhasTitulo">
+                <h3 id="campanhasTitulo">Campanhas <span class="aba-total">{{ inscricoes|length }}</span></h3>
+                {% if inscricoes %}
+                <ul class="ficha-campanhas">
+                    {% for i in inscricoes %}
+                    <li>
+                        <a class="ficha-campanha-nome" href="{{ url_for('admin_campanhas') }}?abrir={{ i.campanha.id }}">{{ i.campanha.titulo }}</a>
+                        <span class="ficha-sub">{{ i.campanha.inicio.strftime('%d/%m/%Y') }} até {{ i.campanha.fim.strftime('%d/%m/%Y') }}</span>
+                        <span class="situacao-badge situacao--{{ i.campanha.situacao }}">{{ {'ativa': 'Ativa', 'pendente': 'Pendente', 'encerrada': 'Encerrada'}[i.campanha.situacao] }}</span>
+                        <span class="situacao-badge inscricao--{{ i.status }}">{{ {'pendente': 'Aguardando', 'aprovado': 'Aprovado', 'recusado': 'Recusado'}[i.status] }}</span>
+                        {% if i.video %}
+                        <a class="ficha-video" href="{{ url_for('admin_video_inscricao', inscricao_id=i.id) }}" download>Baixar vídeo ({{ i.video_enviado_em|data_hora }})</a>
+                        {% elif i.status == 'aprovado' %}
+                        <span class="ficha-sub">Ainda não enviou o vídeo</span>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="ficha-vazio">Ainda não participou de nenhuma campanha.</p>
+                {% endif %}
+            </section>
+
+            <section class="ficha-cartao ficha-cartao--largo" aria-labelledby="historicoTitulo">
+                <h3 id="historicoTitulo">Últimas alterações de vendas</h3>
+                {% if historico %}
+                <div class="table-container">
+                    <table class="users-table ficha-historico">
+                        <thead><tr><th>Quando</th><th>Vendas</th><th>Listas</th><th>Meta</th><th>Lista / nota</th></tr></thead>
+                        <tbody>
+                            {% for h in historico %}
+                            <tr>
+                                <td>{{ h.created_at|data_hora }}</td>
+                                <td>{% if h.delta_total_sales %}{{ '+' if h.delta_total_sales > 0 else '−' }} R$ {{ (h.delta_total_sales|abs)|moeda }}{% else %}—{% endif %}</td>
+                                <td>{% if h.delta_total_lists %}{{ '%+d'|format(h.delta_total_lists) }}{% else %}—{% endif %}</td>
+                                <td>{% if h.delta_goal %}{{ '+' if h.delta_goal > 0 else '−' }} R$ {{ (h.delta_goal|abs)|moeda }}{% else %}—{% endif %}</td>
+                                <td>{{ h.list_name or '—' }}{% if h.invoice_number %} · NF {{ h.invoice_number }}{% endif %}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="ficha-vazio">Nenhuma alteração registrada.</p>
+                {% endif %}
+            </section>
+            {% endif %}
+        </div>
+    </main>
+
+    {% if e_pedido %}
+    <!-- Liberar acesso: cria o embaixador pelo mesmo endpoint do "Novo Embaixador" (herda foto e contato) -->
+    <div class="modal" id="liberarModal" role="dialog" aria-modal="true" aria-labelledby="liberarTitulo">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="liberarTitulo">Liberar acesso</h3>
+                <button type="button" class="modal-close" data-fechar aria-label="Fechar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="liberarForm" data-cpf="{{ pessoa.cpf }}">
+                    <div class="form-group">
+                        <label for="liberarNome">Nome</label>
+                        <div class="input-wrapper sem-icone"><input type="text" id="liberarNome" name="name" maxlength="100" value="{{ nome }}" required></div>
+                    </div>
+                    <div class="form-group">
+                        <label for="liberarSenha">Senha de acesso</label>
+                        <div class="input-wrapper sem-icone"><input type="text" id="liberarSenha" name="password" minlength="6" autocomplete="off" required></div>
+                        <span class="input-hint">Mínimo de 6 caracteres. Envie para {{ nome|nome_curto }} junto com o CPF, que é o login.</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="liberarCampanha">Campanha <span class="label-opcional">(opcional)</span></label>
+                        <div class="input-wrapper sem-icone">
+                            <select id="liberarCampanha" name="campanha_id">
+                                <option value="">Nenhuma</option>
+                                {% for c in campanhas %}
+                                <option value="{{ c.id }}">{{ c.titulo }} · {{ c.situacao }} · até {{ c.prazo }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <p class="input-hint form-hint-topo">Foto, contato e endereço do pedido passam para a ficha do embaixador.</p>
+                    <p class="form-erro" role="alert" hidden></p>
+                    <div class="form-actions">
+                        <button type="button" class="btn-secondary" data-fechar>Cancelar</button>
+                        <button type="submit" class="btn-primary">Liberar acesso</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="recusarModal" role="alertdialog" aria-modal="true" aria-labelledby="recusarTitulo" aria-describedby="recusarTexto">
+        <div class="modal-content delete-confirm">
+            <div class="modal-icon danger">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+            </div>
+            <h3 id="recusarTitulo">Recusar o pedido?</h3>
+            <p id="recusarTexto">O pedido de <strong>{{ nome }}</strong> e a foto enviada serão apagados. A pessoa poderá se cadastrar de novo com o mesmo CPF.</p>
+            <p class="warning-text">Esta ação não pode ser desfeita.</p>
+            <div class="form-actions">
+                <button type="button" class="btn-secondary" data-fechar>Cancelar</button>
+                <button type="button" class="btn-danger" id="recusarConfirmar">Recusar e apagar</button>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="modal" id="editarModal" role="dialog" aria-modal="true" aria-labelledby="editarTitulo">
+        <div class="modal-content ficha-modal">
+            <div class="modal-header">
+                <h3 id="editarTitulo">Editar dados</h3>
+                <button type="button" class="modal-close" data-fechar aria-label="Fechar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="editarForm" novalidate>
+                    <div class="form-group">
+                        <label for="edNome">Nome completo</label>
+                        <div class="input-wrapper sem-icone"><input type="text" id="edNome" name="nome" maxlength="100" value="{{ pessoa.name }}" required></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edEmail">E-mail</label>
+                            <div class="input-wrapper sem-icone"><input type="email" id="edEmail" name="email" maxlength="120" value="{{ pessoa.email or '' }}"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edTelefone">Telefone com DDD</label>
+                            <div class="input-wrapper sem-icone"><input type="tel" id="edTelefone" name="telefone" inputmode="numeric" maxlength="16" value="{{ pessoa.telefone|telefone }}" placeholder="(11) 98765-4321"></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edNascimento">Nascimento</label>
+                            <div class="input-wrapper sem-icone"><input type="date" id="edNascimento" name="nascimento" class="filter-date-input" value="{{ pessoa.nascimento.isoformat() if pessoa.nascimento else '' }}"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edInstagram">Instagram</label>
+                            <div class="input-wrapper sem-icone"><input type="text" id="edInstagram" name="instagram" maxlength="31" value="{{ pessoa.instagram or '' }}" placeholder="@perfil"></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edFaculdade">Faculdade</label>
+                            <div class="input-wrapper sem-icone"><input type="text" id="edFaculdade" name="faculdade" maxlength="150" value="{{ pessoa.faculdade or '' }}"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edSemestre">Semestre</label>
+                            <div class="input-wrapper sem-icone"><input type="number" id="edSemestre" name="semestre" inputmode="numeric" min="1" max="12" value="{{ pessoa.semestre or '' }}"></div>
+                        </div>
+                    </div>
+                    <div class="form-row form-row--endereco">
+                        <div class="form-group">
+                            <label for="edEndereco">Endereço completo</label>
+                            <div class="input-wrapper sem-icone"><input type="text" id="edEndereco" name="endereco" maxlength="200" value="{{ pessoa.endereco or '' }}"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edNumero">Número</label>
+                            <div class="input-wrapper sem-icone"><input type="text" id="edNumero" name="numero" maxlength="10" value="{{ pessoa.numero or '' }}"></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edBairro">Bairro</label>
+                            <div class="input-wrapper sem-icone"><input type="text" id="edBairro" name="bairro" maxlength="100" value="{{ pessoa.bairro or '' }}"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edCep">CEP</label>
+                            <div class="input-wrapper sem-icone"><input type="text" id="edCep" name="cep" inputmode="numeric" maxlength="9" value="{{ pessoa.cep or '' }}" placeholder="00000-000"></div>
+                        </div>
+                    </div>
+                    <p class="input-hint form-hint-topo">Só o nome é obrigatório. O CPF é o login e não muda por aqui.</p>
+                    <p class="form-erro" role="alert" hidden></p>
+                    <div class="form-actions">
+                        <button type="button" class="btn-secondary" data-fechar>Cancelar</button>
+                        <button type="submit" class="btn-primary">Salvar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="toast" id="toast" role="status">
+        <div class="toast-icon">
+            <svg class="success-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+            </svg>
+            <svg class="error-icon hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </div>
+        <span class="toast-message"></span>
+    </div>
+
+    <script src="{{ url_for('static', filename='JS/admin/admin.js') }}"></script>
+    <script src="{{ url_for('static', filename='JS/admin/embaixadores.js') }}"></script>
+    <script src="{{ url_for('static', filename='JS/admin/busca.js') }}"></script>
+</body>
+</html>

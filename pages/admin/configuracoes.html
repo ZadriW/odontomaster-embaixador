@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurações | Admin Odonto Master</title>
+    <link rel="icon" type="image/png" href="{{ favicon_url }}">
+    <link rel="apple-touch-icon" href="{{ favicon_url }}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    {% include 'admin/_tema.html' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/rolagem.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/admin/admin.css') }}">
+</head>
+<body>
+    {% set secao = 'configuracoes' %}
+    {% include 'admin/_sidebar.html' %}
+
+    <main class="main-content">
+        <header class="content-header">
+            <div class="header-left">
+                <div>
+                    <h1>Configurações</h1>
+                    <p>O que aparece no app dos embaixadores</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="config-grade">
+        <section class="ficha-cartao config-cartao" aria-labelledby="metaTitulo">
+            <h3 id="metaTitulo">Meta de vendas</h3>
+            <p class="ficha-sub">Vale para todos os embaixadores: aparece em Métricas e calcula o progresso de cada um.</p>
+            <form id="metaForm" novalidate>
+                <div class="form-group">
+                    <label for="configMeta">Meta (R$)</label>
+                    <div class="input-wrapper currency">
+                        <span class="currency-symbol">R$</span>
+                        <input type="text" id="configMeta" name="meta" value="{{ meta|moeda }}" inputmode="decimal"
+                               placeholder="50.000,00" autocomplete="off" aria-describedby="metaErro">
+                    </div>
+                </div>
+                <p class="form-erro" id="metaErro" role="alert" hidden></p>
+                <div class="form-actions form-actions--inicio">
+                    <button type="submit" class="btn-primary">Salvar</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="ficha-cartao config-cartao" aria-labelledby="whatsappTitulo">
+            <h3 id="whatsappTitulo">WhatsApp do time</h3>
+            <p class="ficha-sub">Número do "Conversar com o time", no menu do app. Vazio, o link não aparece.</p>
+            <form id="configForm" novalidate>
+                <div class="form-group">
+                    <label for="configWhatsapp">WhatsApp com DDD</label>
+                    <div class="input-wrapper sem-icone">
+                        <input type="tel" id="configWhatsapp" name="whatsapp" value="{{ whatsapp }}" maxlength="15"
+                               placeholder="(11) 98765-4321" autocomplete="off" aria-describedby="configErro">
+                    </div>
+                </div>
+                <p class="form-erro" id="configErro" role="alert" hidden></p>
+                <div class="form-actions form-actions--inicio">
+                    <button type="submit" class="btn-primary">Salvar</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="ficha-cartao config-cartao" aria-labelledby="recadastroTitulo">
+            {% if periodo %}
+            <h3 id="recadastroTitulo">Recadastro {{ periodo.nome }} <span class="situacao-badge situacao--ativa">Aberto</span></h3>
+            <p class="ficha-sub">Aberto em {{ periodo.inicio.strftime('%d/%m/%Y') }}. Até o prazo, quem ainda não respondeu só vê a tela de Recadastro no app.</p>
+            <dl class="recadastro-contagem">
+                <div class="ficha-item"><dt>Confirmaram</dt><dd>{{ contagem.confirmou }}</dd></div>
+                <div class="ficha-item"><dt>Pausaram</dt><dd>{{ contagem.desativou }}</dd></div>
+                <div class="ficha-item"><dt>Sem resposta</dt><dd>{{ contagem.sem_resposta }}</dd></div>
+            </dl>
+            <p class="ficha-sub"><a href="{{ url_for('admin_embaixadores', aba='recadastro') }}">Ver quem respondeu</a></p>
+            <form id="recadastroForm" novalidate data-url="/admin/api/recadastro/{{ periodo.id }}" data-metodo="PUT">
+                <div class="form-group">
+                    <label for="recadastroFim">Prazo</label>
+                    <div class="input-wrapper sem-icone">
+                        <input type="text" id="recadastroFim" name="fim" value="{{ periodo.fim.strftime('%d/%m/%Y') }}" maxlength="10"
+                               inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" aria-describedby="recadastroErro">
+                    </div>
+                </div>
+                <p class="form-erro" id="recadastroErro" role="alert" hidden></p>
+                <div class="form-actions form-actions--inicio">
+                    <button type="submit" class="btn-primary">Salvar prazo</button>
+                    <button type="button" class="btn-secondary" id="recadastroEncerrar">Encerrar agora</button>
+                </div>
+            </form>
+            {% else %}
+            <h3 id="recadastroTitulo">Recadastro do semestre</h3>
+            <p class="ficha-sub">Ao abrir, cada embaixador confirma a participação e confere os dados quando entrar no app. Quem não responder até o prazo continua ativo; você vê a lista em Embaixadores.</p>
+            <form id="recadastroForm" novalidate data-url="/admin/api/recadastro" data-metodo="POST">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="recadastroNome">Nome</label>
+                        <div class="input-wrapper sem-icone">
+                            <input type="text" id="recadastroNome" name="nome" maxlength="20" placeholder="2027.1" autocomplete="off" aria-describedby="recadastroErro">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="recadastroFim">Prazo</label>
+                        <div class="input-wrapper sem-icone">
+                            <input type="text" id="recadastroFim" name="fim" maxlength="10" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" aria-describedby="recadastroErro">
+                        </div>
+                    </div>
+                </div>
+                <p class="form-erro" id="recadastroErro" role="alert" hidden></p>
+                <div class="form-actions form-actions--inicio">
+                    <button type="submit" class="btn-primary">Abrir recadastro</button>
+                </div>
+            </form>
+            {% endif %}
+        </section>
+
+        <section class="ficha-cartao config-cartao" aria-labelledby="regulamentoTitulo">
+            <h3 id="regulamentoTitulo">Regulamento</h3>
+            <p class="ficha-sub">Aparece no cadastro, no Recadastro (que pede o aceite) e no menu do app. Quebras de linha são mantidas.</p>
+            <form id="regulamentoForm" novalidate>
+                <div class="form-group">
+                    <label for="configRegulamento">Texto do regulamento</label>
+                    <div class="input-wrapper sem-icone">
+                        <textarea id="configRegulamento" name="regulamento" rows="10" maxlength="20000" aria-describedby="regulamentoErro"
+                                  placeholder="Sem texto, o app mostra: {{ regulamento_demo }}">{{ regulamento }}</textarea>
+                    </div>
+                </div>
+                <p class="form-erro" id="regulamentoErro" role="alert" hidden></p>
+                <div class="form-actions form-actions--inicio">
+                    <button type="submit" class="btn-primary">Salvar regulamento</button>
+                </div>
+            </form>
+        </section>
+
+        </div>
+
+        {# Só no celular/tablet: lá a lateral vira barra inferior e a conta (tema e Sair) mora aqui #}
+        <section class="ficha-cartao config-cartao conta-celular" aria-labelledby="contaTitulo">
+            <h3 id="contaTitulo">Sua conta</h3>
+            {% include 'admin/_conta.html' %}
+        </section>
+    </main>
+
+    <div class="toast" id="toast" role="status">
+        <div class="toast-icon">
+            <svg class="success-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+            </svg>
+            <svg class="error-icon hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </div>
+        <span class="toast-message"></span>
+    </div>
+
+    <script src="{{ url_for('static', filename='JS/admin/admin.js') }}"></script>
+    <script>
+        // WhatsApp do time: máscara leve; a regra (DDD + 10 ou 11 dígitos) fica no servidor
+        (function () {
+            const form = document.getElementById('configForm');
+            const campo = form.elements.whatsapp;
+            const erro = document.getElementById('configErro');
+            campo.addEventListener('input', () => {
+                const d = campo.value.replace(/\D/g, '').slice(0, 11);
+                campo.value = d.replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d)(\d{4})$/, '$1-$2');
+                erro.hidden = true;
+                campo.removeAttribute('aria-invalid');
+            });
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                enviar(form, '/admin/api/configuracoes', 'PUT', { whatsapp: campo.value });
+            });
+
+            // Cada cartão salva o seu; o erro aparece no próprio cartão, no campo que o servidor apontar
+            async function enviar(formulario, url, metodo, corpo, recarregar = false, botao = formulario.querySelector('[type=submit]')) {
+                const caixa = formulario.querySelector('.form-erro');
+                caixa.hidden = true;
+                formulario.querySelectorAll('[aria-invalid]').forEach((c) => c.removeAttribute('aria-invalid'));
+                botao.disabled = true;
+                try {
+                    const r = await fetch(url, {
+                        method: metodo, credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(corpo),
+                    });
+                    if (r.status === 401 || r.redirected) return (location.href = '/admin/login');
+                    const data = await r.json();
+                    if (r.ok && data.success) {
+                        if (recarregar) return location.reload(); // o cartão muda de estado (aberto ↔ fechado)
+                        showToast(data.message, 'success');
+                    } else {
+                        caixa.textContent = data.message || 'Não foi possível salvar.';
+                        caixa.hidden = false;
+                        const alvo = (data.campo && formulario.elements[data.campo]) || formulario.querySelector('input, textarea');
+                        alvo.setAttribute('aria-invalid', 'true');
+                        alvo.focus();
+                    }
+                } catch {
+                    showToast('Sem conexão. Tente de novo.', 'error');
+                }
+                botao.disabled = false;
+            }
+
+            // Meta: mesma máscara de moeda do modal da seção Listas (admin.js)
+            const meta = document.getElementById('metaForm');
+            meta.elements.meta.addEventListener('input', formatCurrencyInput);
+            meta.elements.meta.addEventListener('blur', formatCurrencyBlur);
+            meta.addEventListener('submit', (e) => {
+                e.preventDefault();
+                enviar(meta, '/admin/api/configuracoes', 'PUT', { meta: parseCurrency(meta.elements.meta.value) });
+            });
+
+            const regulamento = document.getElementById('regulamentoForm');
+            regulamento.addEventListener('submit', (e) => {
+                e.preventDefault();
+                enviar(regulamento, '/admin/api/configuracoes', 'PUT', { regulamento: regulamento.elements.regulamento.value });
+            });
+
+            // Recadastro: abrir (nome + prazo) ou, aberto, trocar o prazo e encerrar
+            const recad = document.getElementById('recadastroForm');
+            const fim = recad.elements.fim;
+            fim.addEventListener('input', () => {
+                fim.value = fim.value.replace(/\D/g, '').slice(0, 8)
+                    .replace(/^(\d{2})(\d)/, '$1/$2').replace(/^(\d{2}\/\d{2})(\d)/, '$1/$2');
+            });
+            recad.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const corpo = { fim: fim.value };
+                if (recad.elements.nome) corpo.nome = recad.elements.nome.value;
+                enviar(recad, recad.dataset.url, recad.dataset.metodo, corpo, true);
+            });
+            const encerrar = document.getElementById('recadastroEncerrar');
+            if (encerrar) {
+                // Dois toques: encerrar libera na hora quem ainda não respondeu
+                encerrar.addEventListener('click', () => {
+                    if (!encerrar.dataset.confirmar) {
+                        encerrar.dataset.confirmar = 'sim';
+                        encerrar.textContent = 'Confirmar encerramento';
+                        return;
+                    }
+                    enviar(recad, recad.dataset.url, 'PUT', { encerrar: true }, true, encerrar);
+                });
+            }
+        })();
+    </script>
+</body>
+</html>

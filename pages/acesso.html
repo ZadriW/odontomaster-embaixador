@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#F2F3FF">
+    <title>Embaixa Master | Odonto Master</title>
+    <link rel="icon" type="image/png" href="{{ favicon_url }}">
+    <link rel="apple-touch-icon" href="{{ favicon_url }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/rolagem.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/style.css') }}">
+</head>
+<body>
+    <main class="tela tela-acesso">
+        <h1 class="logo-acesso">
+            <img src="{{ url_for('static', filename='img/logo-embaixa-master.svg') }}" alt="Embaixa Master" width="199" height="110">
+        </h1>
+        <a href="{{ url_for('login') }}" class="botao botao-acesso">Já sou Embaixador</a>
+        <a href="{{ url_for('cadastro') }}" class="botao botao-acesso">Quero ser Embaixador</a>
+        <img src="{{ url_for('static', filename='img/logo-odonto-master.svg') }}" alt="Odonto Master" class="logo-odonto" width="311" height="88">
+    </main>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="{{ url_for('static', filename='JS/telas.js') }}"></script>
+</body>
+</html>

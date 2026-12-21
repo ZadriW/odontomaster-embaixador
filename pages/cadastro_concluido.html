@@ -1,0 +1,35 @@
+{% extends 'cadastro.html' %}
+{% block titulo %}Cadastro realizado{% endblock %}
+
+{% block conteudo %}
+<p class="concluido-rotulo">Cadastro Realizado!</p>
+<h1 class="titulo-volta concluido-titulo">Aguardando confirmação</h1>
+{# shortcut: ícone desenhado aqui; o vetor 60:6 do Figma não pôde ser baixado (limite do plano). Trocar pelo original. #}
+<svg class="concluido-icone" viewBox="0 0 146 146" width="146" height="146" aria-hidden="true">
+    <circle cx="73" cy="73" r="73" fill="currentColor"/>
+    <circle cx="73" cy="73" r="47" fill="none" stroke-width="9"/>
+    <path d="M73 47v27l17 11" fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+
+<section class="cartao concluido-texto">
+    <p>Em breve, você poderá acessar o Portal do Embaixador! A liberação do seu acesso pode levar até 24 horas. Enquanto isso, envie sua melhor foto para personalizarmos seu card.</p>
+</section>
+
+<input type="file" id="fotoInput" class="sr-only" accept="image/jpeg,image/png,image/webp" tabindex="-1">
+<button type="button" id="fotoBotao" class="botao botao-largo botao-foto" data-url="{{ url_for('cadastro_foto') }}" data-enviada="{{ 'sim' if pedido.foto else '' }}">
+    {# shortcut: ícone desenhado aqui; o ícone 67:24 do Figma não pôde ser baixado. Trocar pelo original. #}
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    <span>{{ 'Trocar minha foto' if pedido.foto else 'Envie sua melhor foto' }}</span>
+</button>
+<p class="concluido-ajuda">JPG, PNG ou WebP, até 5 MB.</p>
+
+{# Miniatura da foto enviada; abre a foto inteira numa janela por cima da tela #}
+<button type="button" id="fotoMiniatura" class="foto-anexada" aria-haspopup="dialog"{% if not pedido.foto %} hidden{% endif %}>
+    <img src="{{ url_for('cadastro_foto') if pedido.foto else '' }}" alt="" width="56" height="56">
+    <span><strong>Foto enviada</strong><span class="foto-anexada-dica">Ver em tamanho maior</span></span>
+</button>
+<dialog id="fotoJanela" class="janela foto-janela" aria-label="Sua foto">
+    <img src="" alt="Foto enviada para o seu card">
+    <form method="dialog"><button class="botao botao-largo">Fechar</button></form>
+</dialog>
+{% endblock %}

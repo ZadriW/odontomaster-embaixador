@@ -1,0 +1,31 @@
+{# Tema do admin (escuro por padrão). Fica no <head>, antes do CSS, para a página já nascer no tema escolhido.
+   O botão [data-alternar-tema] fica na lateral (admin/_sidebar.html). #}
+<script>
+(function () {
+    var CHAVE = 'admin-tema';
+    var raiz = document.documentElement;
+
+    function sincronizar() {
+        var claro = raiz.dataset.tema === 'claro';
+        document.querySelectorAll('[data-alternar-tema]').forEach(function (botao) {
+            botao.setAttribute('aria-checked', String(claro));
+        });
+    }
+
+    function aplicar(tema) {
+        if (tema === 'claro') raiz.dataset.tema = 'claro';
+        else delete raiz.dataset.tema;
+        sincronizar();
+    }
+
+    try { aplicar(localStorage.getItem(CHAVE)); } catch (e) { /* armazenamento bloqueado: fica no escuro */ }
+
+    document.addEventListener('DOMContentLoaded', sincronizar);
+    document.addEventListener('click', function (evento) {
+        if (!evento.target.closest('[data-alternar-tema]')) return;
+        var tema = raiz.dataset.tema === 'claro' ? 'escuro' : 'claro';
+        aplicar(tema);
+        try { localStorage.setItem(CHAVE, tema); } catch (e) { /* vale só nesta página */ }
+    });
+})();
+</script>
